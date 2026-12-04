@@ -11,6 +11,7 @@ import {
   targetOf,
   kg,
   muscleFields,
+  noteLines,
   blocksToAppend,
   dayStart,
   lastBlockFor,
@@ -38,6 +39,7 @@ const session = (over = {}) => ({
   planned: 26,
   reps: 262,
   volume: 8280.5,
+  note: null,
   exercises: [],
   ...over,
 });
@@ -389,6 +391,33 @@ describe("muscles", () => {
     expect(muscleFields([ex("Remo alto", 3, 3), ex("Cinta de correr", 2, 0)])).toEqual([
       "muscles: Espalda",
     ]);
+  });
+});
+
+describe("the session's own note", () => {
+  it("is a line of its own when he wrote one", () => {
+    expect(noteLines(session({ note: "20min cardio, two extra chest" }))).toEqual([
+      "note: 20min cardio, two extra chest",
+    ]);
+  });
+
+  it("is nothing at all when he wrote none", () => {
+    expect(noteLines(session({ note: null }))).toEqual([]);
+    expect(noteLines(session({ note: "   " }))).toEqual([]);
+  });
+
+  it("keeps a note he typed on several lines to one line", () => {
+    expect(noteLines(session({ note: "20min cardio\n  two extra chest" }))).toEqual([
+      "note: 20min cardio two extra chest",
+    ]);
+  });
+
+  it("sits above the exercises, because it is about the day", () => {
+    const lines = blockFor("2026-11-12", [
+      session({ note: "20min cardio", exercises: [ex("Remo alto", 1, 1, { sets_: [set(1)] })] }),
+    ]).split("\n");
+    expect(lines[1]).toBe("  - note: 20min cardio");
+    expect(lines[2].startsWith("  - done: Remo alto")).toBe(true);
   });
 });
 

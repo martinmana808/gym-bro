@@ -144,9 +144,23 @@ export async function writeNote(sessionId: string, exerciseId: string, raw: stri
     });
 }
 
+/**
+ * The note about the whole session — "20min cardio", "two extra chest
+ * exercises" — as opposed to the per-exercise notes above. Blank clears it.
+ */
+export async function writeSessionNote(sessionId: string, raw: string) {
+  const db = await getDb();
+  const note = raw.trim().slice(0, 1000);
+  await db
+    .update(schema.sessions)
+    .set({ note: note || null })
+    .where(eq(schema.sessions.id, sessionId));
+}
+
 export async function writeFinish(
   session: typeof schema.sessions.$inferSelect,
   finishedAtMs?: number,
+  note?: string | null,
 ) {
   const db = await getDb();
   if (!session.finishedAt) {
@@ -155,6 +169,9 @@ export async function writeFinish(
       .set({ finishedAt: clampFinishedAt(finishedAtMs, session.startedAt) })
       .where(eq(schema.sessions.id, session.id));
   }
+  // A finish replayed from the outbox carries whatever he typed on the finish
+  // screen. `undefined` means the op predates the note and must not wipe one.
+  if (note !== undefined) await writeSessionNote(session.id, note ?? "");
   const day = await db.query.days.findFirst({ where: eq(schema.days.id, session.dayId) });
   if (day) {
     revalidatePath(`/workouts/${day.programId}/days/${session.dayId}`);
@@ -178,6 +195,6 @@ export async function applyOp(op: OutboxOp, userId: string): Promise<void> {
     case "note":
       return writeNote(session.id, op.exerciseId, op.note);
     case "finish":
-      return writeFinish(session, op.finishedAtMs);
+      return writeFinish(session, op.finishedAtMs, op.note);
   }
 }

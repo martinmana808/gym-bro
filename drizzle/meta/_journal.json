@@ -50,6 +50,13 @@
       "when": 1794605492988,
       "tag": "0006_bent_bruce_banner",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796342345818,
+      "tag": "0007_majestic_salo",
+      "breakpoints": true
     }
   ]
 }

@@ -42,3 +42,6 @@ next-env.d.ts
 
 .pglite/
 .aider*
+
+# database backups taken before a migration
+.backups/

@@ -93,6 +93,10 @@ export const sessions = pgTable("sessions", {
   // spent paused. Elapsed = now - startedAt - pausedMs - (now - pausedAt).
   pausedAt: timestamp("paused_at", { withTimezone: true }),
   pausedMs: integer("paused_ms").notNull().default(0),
+  // One free-text note about the whole session, not about any one exercise:
+  // "20min cardio after", "two extra chest exercises". Asked for on the finish
+  // screen and editable afterwards from History.
+  note: text("note"),
 });
 
 export const setLogs = pgTable(

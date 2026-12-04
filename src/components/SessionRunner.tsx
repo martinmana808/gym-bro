@@ -53,6 +53,7 @@ export function SessionRunner({
   initialSkippedKeys,
   previousLogs,
   initialNotes,
+  initialSessionNote,
 }: {
   sessionId: string;
   programId: string;
@@ -68,6 +69,7 @@ export function SessionRunner({
   initialSkippedKeys: string[];
   previousLogs: LogEntry[];
   initialNotes: { exerciseId: string; note: string }[];
+  initialSessionNote: string;
 }) {
   const router = useRouter();
   useWakeLock(true);
@@ -82,6 +84,11 @@ export function SessionRunner({
   const [notes, setNotes] = useState<Map<string, string>>(
     () => new Map(initialNotes.map((n) => [n.exerciseId, n.note])),
   );
+  // The note about the whole day — cardio, an extra exercise, how it went.
+  // Asked for on the way out, and it travels with the finish so a workout
+  // finished with no signal keeps it.
+  const [sessionNote, setSessionNote] = useState(initialSessionNote);
+  const [confirming, setConfirming] = useState(false);
   const prevMap = useMemo(
     () => new Map(previousLogs.map((l) => [logKey(l.exerciseId, l.setNumber), l])),
     [previousLogs],
@@ -330,22 +337,21 @@ export function SessionRunner({
     if (upcoming !== -1) setSetIndex(upcoming);
   };
 
-  const finish = () => {
-    // Skipped sets are a decision already made, so they don't count as
-    // unfinished business — only sets you haven't got to yet do.
-    if (
-      pending.length > 0 &&
-      !confirm(
-        `${pending.length} set${pending.length === 1 ? "" : "s"} still to go. Finish the workout anyway?`,
-      )
-    )
-      return;
+  // Finishing is a screen, not a browser confirm: it is the one moment he is
+  // asked for the note about the whole session, and it still has to say how
+  // many sets are unfinished. Skipped sets are a decision already made, so
+  // they don't count as unfinished business — only sets not got to yet do.
+  const finish = () => setConfirming(true);
+
+  const confirmFinish = (note: string) => {
+    setConfirming(false);
+    setSessionNote(note);
     setFinishing(true);
     void clearRestOnServer(sessionId);
     wantsSummary.current = true;
     // The time the workout actually ended, not the time it reaches the server:
     // one finished in a basement may not upload until the drive home.
-    send({ kind: "finish", sessionId, finishedAtMs: Date.now() });
+    send({ kind: "finish", sessionId, finishedAtMs: Date.now(), note });
   };
 
   const discard = async () => {
@@ -475,6 +481,16 @@ export function SessionRunner({
         </div>
       {finishing ? (
         <FinishingScreen sync={sync} elapsed={elapsed} onRetry={retry} />
+      ) : confirming ? (
+        <FinishConfirm
+          elapsed={elapsed}
+          loggedSets={setSteps.length - pending.length}
+          totalSets={setSteps.length}
+          pendingSets={pending.length}
+          initial={sessionNote}
+          onCancel={() => setConfirming(false)}
+          onConfirm={confirmFinish}
+        />
       ) : isResting && resting && !restHidden ? (
         <RestScreen
           remaining={restRemaining}
@@ -880,6 +896,74 @@ function TodayNote({
       onChange={(e) => setValue(e.target.value)}
       onBlur={() => onSave(value)}
     />
+  );
+}
+
+/**
+ * The way out of a workout: what it came to, and the one place to say what the
+ * numbers can't — "20min cardio", "two extra chest exercises". The note is
+ * optional and the button says Finish either way, so it never stands between
+ * him and the end of the session.
+ */
+function FinishConfirm({
+  elapsed,
+  loggedSets,
+  totalSets,
+  pendingSets,
+  initial,
+  onCancel,
+  onConfirm,
+}: {
+  elapsed: string;
+  loggedSets: number;
+  totalSets: number;
+  pendingSets: number;
+  initial: string;
+  onCancel: () => void;
+  onConfirm: (note: string) => void;
+}) {
+  const [note, setNote] = useState(initial);
+  return (
+    <div className="flex flex-1 flex-col justify-center gap-6 py-6">
+      <div className="text-center">
+        <h2 className="text-3xl font-bold tracking-tight">Finish workout?</h2>
+        <p className="metric mt-2 text-zinc-400">
+          {loggedSets} of {totalSets} sets · {elapsed}
+        </p>
+        {pendingSets > 0 && (
+          <p className="mt-2 text-sm text-amber-400">
+            {pendingSets} set{pendingSets === 1 ? "" : "s"} still to go.
+          </p>
+        )}
+      </div>
+
+      <label className="flex flex-col gap-2">
+        <span className="section-label !text-zinc-500">Anything else today?</span>
+        <textarea
+          autoFocus
+          rows={3}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="20min cardio, two extra chest exercises…"
+          className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-lime-400 focus:outline-none"
+        />
+      </label>
+
+      <div className="flex flex-col gap-3">
+        <button
+          onClick={() => onConfirm(note)}
+          className="rounded-2xl bg-lime-400 px-10 py-4 text-lg font-bold text-zinc-950 transition hover:bg-lime-300"
+        >
+          Finish workout
+        </button>
+        <button
+          onClick={onCancel}
+          className="btn btn-ghost rounded-2xl px-6 py-3 text-sm uppercase tracking-wider"
+        >
+          Keep going
+        </button>
+      </div>
+    </div>
   );
 }
 

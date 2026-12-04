@@ -28,7 +28,7 @@ export type OutboxOp =
   | { kind: "skip"; sessionId: string; sets: { exerciseId: string; setNumber: number }[] }
   | { kind: "unskip"; sessionId: string; exerciseId?: string }
   | { kind: "note"; sessionId: string; exerciseId: string; note: string }
-  | { kind: "finish"; sessionId: string; finishedAtMs: number };
+  | { kind: "finish"; sessionId: string; finishedAtMs: number; note?: string | null };
 
 export type OutboxEntry = {
   id: string;
@@ -61,7 +61,8 @@ const setKey = (sessionId: string, exerciseId: string, setNumber: number) =>
  *    stays put, because a skip against an already-logged row does nothing and
  *    against a missing one gets overwritten a moment later. Same end state.
  *  - a `note` for the same exercise, and a `finish` for the same session: both
- *    whole-value upserts, same reasoning.
+ *    whole-value upserts, same reasoning. The session note rides on `finish`,
+ *    so it is overwritten with it rather than racing it.
  *  - pending `skip`s swept away by an `unskip` that covers them. Undoing a skip
  *    that hasn't uploaded yet shouldn't upload it first and then delete it.
  *    The `unskip` itself is kept: earlier skips may already be in the database.
@@ -141,7 +142,10 @@ const isOp = (v: unknown): v is OutboxOp => {
     case "note":
       return typeof o.exerciseId === "string" && typeof o.note === "string";
     case "finish":
-      return typeof o.finishedAtMs === "number";
+      return (
+        typeof o.finishedAtMs === "number" &&
+        (o.note === undefined || o.note === null || typeof o.note === "string")
+      );
     default:
       return false;
   }

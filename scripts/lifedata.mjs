@@ -273,6 +273,15 @@ export function skipLines(exercises) {
 }
 
 /**
+ * What he wrote about the whole session on his way out — cardio, an extra
+ * exercise, how it felt. It goes first, above the exercises, because it is
+ * about the day rather than about any one of them. Newlines would break the
+ * one-line-per-fact shape of the file, so they become spaces.
+ */
+export const noteLines = (s) =>
+  s.note?.trim() ? [`note: ${s.note.trim().replace(/\s*\n\s*/g, " ")}`] : [];
+
+/**
  * The whole block for one date: a summary line, then detail lines.
  *
  * Two sessions in a day stay one block. The summary adds `sessions: 2` and
@@ -285,6 +294,7 @@ export function blockFor(date, sessions) {
 
   if (sessions.length === 1) {
     const [s] = sessions;
+    detail.push(...noteLines(s));
     detail.push(...doneLines(s.exercises));
     detail.push(...skipLines(s.exercises));
     return render(date, sessionFields(s), detail);
@@ -310,6 +320,7 @@ export function blockFor(date, sessions) {
   ];
   sessions.forEach((s, i) => {
     detail.push(`session ${i + 1}${SEP}${sessionFields(s).join(SEP)}`);
+    detail.push(...noteLines(s));
     detail.push(...doneLines(s.exercises));
     detail.push(...skipLines(s.exercises));
   });
@@ -437,7 +448,7 @@ async function readDays(sql, dates) {
     }
 
     const rows = await sql`
-      select s.id, s.started_at, s.finished_at, s.paused_ms,
+      select s.id, s.started_at, s.finished_at, s.paused_ms, s.note,
              p.name as program, d.name as day,
              (select max(l.created_at) from set_logs l where l.session_id = s.id) as last_log_at,
              (select count(*)::int from set_logs l
@@ -511,6 +522,7 @@ async function readDays(sql, dates) {
         planned: r.planned,
         reps: r.reps,
         volume: r.volume,
+        note: r.note,
         exercises: perExercise
           .filter((e) => e.session_id === r.id)
           .map((e) => ({

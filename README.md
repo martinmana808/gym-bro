@@ -16,6 +16,10 @@ what you planned, session by session.
 - **Session runner** — start a workout, log weight × reps (or seconds) per set,
   see your target and what you lifted last session, finish to stamp the total
   workout duration. Interrupted sessions can be resumed.
+- **Session note** — on the way out of a workout, one free-text note about the
+  whole day: "20min cardio", "two extra chest exercises". It travels with the
+  finish, so a session finished with no signal keeps it, and it can be changed
+  afterwards from the session in History.
 - **History** — the spreadsheet view, live: rows are exercises, columns are
   past sessions, cells are the sets you logged (`80×8 · 80×8 · 80×6`).
 - **Rest-timer push notifications** — install it to your iPhone home screen and
@@ -100,6 +104,8 @@ A summary line on top, then everything the app holds for that day underneath.
 A detail line starts with two spaces and `- `, a sub-detail with four — the
 format the whole *Life data* folder uses.
 
+- The session's own note is the first detail line of the block (`- note: …`),
+  above the exercises, because it is about the day rather than any one of them.
 - Every set is a row of `set_logs` as it stands: weight in the unit it was
   logged in, the reps he actually did, `target hit` where the app saved that
   flag, the minute it was logged, and `not logged` for a planned set he never

@@ -6,6 +6,7 @@ import { deleteSession } from "@/app/actions";
 import { SessionRunner, type LogEntry } from "@/components/SessionRunner";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { FinishedSets } from "@/components/FinishedSets";
+import { SessionNote } from "@/components/SessionNote";
 import { formatClock, sessionTotals } from "@/lib/workout";
 import { completionOf, type Completion, type CompletionExercise } from "@/lib/completion";
 
@@ -46,6 +47,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         initialSkippedKeys={skippedKeys}
         previousLogs={previousLogs.map(toEntry)}
         initialNotes={notes.map((n) => ({ exerciseId: n.exerciseId, note: n.note }))}
+        initialSessionNote={session.note ?? ""}
       />
     );
   }
@@ -105,6 +107,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
           value={totals.volume > 0 ? Math.round(totals.volume).toLocaleString() : "—"}
         />
       </div>
+
+      <SessionNote sessionId={session.id} initial={session.note ?? ""} />
 
       <FinishedSets
         sessionId={session.id}

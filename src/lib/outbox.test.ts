@@ -137,6 +137,47 @@ describe("enqueue", () => {
     expect(q).toHaveLength(1);
     expect((q[0].op as Extract<OutboxOp, { kind: "finish" }>).finishedAtMs).toBe(200);
   });
+
+  it("keeps the session note he typed last, not the one he replaced", () => {
+    const q = build([
+      { kind: "finish", sessionId: S, finishedAtMs: 100, note: "cardio" },
+      { kind: "finish", sessionId: S, finishedAtMs: 200, note: "20min cardio, extra chest" },
+    ]);
+    expect(q).toHaveLength(1);
+    expect((q[0].op as Extract<OutboxOp, { kind: "finish" }>).note).toBe(
+      "20min cardio, extra chest",
+    );
+  });
+});
+
+describe("a finish that waited for signal", () => {
+  it("still carries the session note after a reload", () => {
+    const queue = build([
+      { kind: "finish", sessionId: S, finishedAtMs: 100, note: "20min cardio" },
+    ]);
+    const back = parseQueue(serializeQueue(queue));
+    expect(back).toHaveLength(1);
+    expect((back[0].op as Extract<OutboxOp, { kind: "finish" }>).note).toBe("20min cardio");
+  });
+
+  it("survives an op written before notes existed", () => {
+    const old = JSON.stringify([
+      { id: "a", queuedAt: 1, attempts: 0, op: { kind: "finish", sessionId: S, finishedAtMs: 1 } },
+    ]);
+    expect(parseQueue(old)).toHaveLength(1);
+  });
+
+  it("refuses a note that is not text", () => {
+    const bad = JSON.stringify([
+      {
+        id: "a",
+        queuedAt: 1,
+        attempts: 0,
+        op: { kind: "finish", sessionId: S, finishedAtMs: 1, note: 7 },
+      },
+    ]);
+    expect(parseQueue(bad)).toEqual([]);
+  });
 });
 
 describe("applyResult", () => {

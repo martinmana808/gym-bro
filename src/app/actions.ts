@@ -13,6 +13,7 @@ import {
   removeSkips,
   writeFinish,
   writeNote,
+  writeSessionNote,
   writeSet,
   writeSkips,
 } from "@/db/sessionWrites";
@@ -303,7 +304,7 @@ export async function unskipSets(input: { sessionId: string; exerciseId?: string
   await removeSkips(session.id, input.exerciseId);
 }
 
-export async function saveSessionNote(input: {
+export async function saveExerciseNote(input: {
   sessionId: string;
   exerciseId: string;
   note: string;
@@ -311,6 +312,18 @@ export async function saveSessionNote(input: {
   const userId = await requireUserId();
   const session = await ownedSession(input.sessionId, userId);
   await writeNote(session.id, input.exerciseId, input.note);
+}
+
+/**
+ * The note about the whole day — cardio, an extra exercise, how it felt. The
+ * finish screen sends it with the finish; this is for changing it afterwards
+ * from History.
+ */
+export async function saveSessionNote(sessionId: string, note: string) {
+  const userId = await requireUserId();
+  const session = await ownedSession(sessionId, userId);
+  await writeSessionNote(session.id, note);
+  revalidatePath(`/sessions/${session.id}`);
 }
 
 /**
