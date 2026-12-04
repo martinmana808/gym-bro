@@ -13,7 +13,7 @@ function tierFor(absDistance: number): 0 | 1 | 2 {
   return 2;
 }
 
-const TIER_CLASS = ["text-zinc-100 font-medium", "text-zinc-400", "text-zinc-400"] as const;
+const TIER_CLASS = ["text-ink font-medium", "text-ink/60", "text-ink/60"] as const;
 
 const Row = memo(function Row({
   label,
@@ -142,22 +142,22 @@ export function WheelPicker({
       <button
         aria-label="Close picker"
         onClick={onClose}
-        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-ink/60 backdrop-blur-[2px]"
       />
-      <div className="relative w-full rounded-t-3xl border-t border-zinc-800 bg-zinc-900/60 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl">
+      <div className="relative w-full rounded-t-3xl border-t border-ink/12 bg-canvas pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 pb-1 pt-4">
           <button
             onClick={onClose}
             aria-label="Close"
-            className="grid size-11 place-items-center rounded-full bg-zinc-800 text-xl text-zinc-300 transition hover:bg-zinc-700"
+            className="grid size-11 place-items-center rounded-full bg-ink/12 text-xl text-ink transition hover:bg-ink/20"
           >
             ✕
           </button>
-          <span className="text-center text-base font-semibold text-zinc-100">{title}</span>
+          <span className="text-center text-base font-semibold text-ink">{title}</span>
           <button
             onClick={onClose}
             aria-label="Done"
-            className="grid size-11 place-items-center rounded-full bg-lime-400 text-xl font-bold text-zinc-950 transition hover:bg-lime-300"
+            className="grid size-11 place-items-center rounded-full bg-ink text-xl font-bold text-canvas transition hover:bg-ink/85"
           >
             ✓
           </button>
@@ -167,7 +167,7 @@ export function WheelPicker({
           {/* centre band */}
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-x-4 z-0 rounded-2xl bg-zinc-800/80"
+            className="pointer-events-none absolute inset-x-4 z-0 rounded-2xl bg-ink/12"
             style={{ height: ITEM_H, top: PAD }}
           />
           <div

@@ -40,22 +40,22 @@ export function SessionNote({ sessionId, initial }: { sessionId: string; initial
 
   return (
     <div className="card p-4">
-      <p className="section-label !text-zinc-500">Note</p>
+      <p className="section-label !text-ink/60">Note</p>
       {note ? (
-        <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-200">{note}</p>
+        <p className="mt-2 whitespace-pre-wrap text-sm text-ink">{note}</p>
       ) : (
-        <p className="mt-2 text-sm text-zinc-500">Nothing noted for this session.</p>
+        <p className="mt-2 text-sm text-ink/60">Nothing noted for this session.</p>
       )}
       <div className="mt-3 flex items-center gap-3">
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="text-sm text-zinc-400 underline decoration-dotted underline-offset-2 transition hover:text-zinc-200"
+          className="text-sm text-ink/60 underline decoration-dotted underline-offset-2 transition hover:text-ink"
         >
           {note ? "Edit" : "Add a note"}
         </button>
-        {saving && <span className="text-xs text-zinc-600">Saving…</span>}
-        {failed && <span className="text-xs text-red-400">Not saved — try again.</span>}
+        {saving && <span className="text-xs text-ink/60">Saving…</span>}
+        {failed && <span className="text-xs text-alert">Not saved — try again.</span>}
       </div>
     </div>
   );
@@ -74,28 +74,28 @@ function Editor({
   return (
     <div className="card p-4">
       <label className="flex flex-col gap-2">
-        <span className="section-label !text-zinc-500">Note</span>
+        <span className="section-label !text-ink/60">Note</span>
         <textarea
           autoFocus
           rows={3}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="20min cardio, two extra chest exercises…"
-          className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-lime-400 focus:outline-none"
+          className="field w-full resize-none px-3.5 py-2.5 text-sm"
         />
       </label>
       <div className="mt-3 flex items-center gap-3">
         <button
           type="button"
           onClick={() => onSave(value)}
-          className="rounded-full bg-lime-400 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-950 transition hover:bg-lime-300"
+          className="btn btn-primary px-5 py-2 text-xs uppercase tracking-wider"
         >
           Save
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="text-sm text-zinc-500 transition hover:text-zinc-300"
+          className="text-sm text-ink/60 transition hover:text-ink"
         >
           Cancel
         </button>

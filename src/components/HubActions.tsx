@@ -15,7 +15,7 @@ export function HubActions({ programId, name }: { programId: string; name: strin
     return (
       <button
         onClick={() => setOpen(true)}
-        className="shrink-0 rounded-full border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-300 transition hover:border-zinc-600"
+        className="btn btn-ghost shrink-0 px-5 py-2 text-sm"
       >
         Edit
       </button>
@@ -36,15 +36,15 @@ export function HubActions({ programId, name }: { programId: string; name: strin
           defaultValue={name}
           autoFocus
           aria-label="Workout name"
-          className="w-40 rounded-lg border border-zinc-700 bg-zinc-900/60 px-2 py-1.5 text-sm text-zinc-100 focus:border-lime-400 focus:outline-none"
+          className="field w-40 px-3 py-1.5 text-sm"
         />
-        <button className="text-sm font-medium text-lime-400">Save</button>
+        <button className="text-sm font-medium text-ink">Save</button>
       </form>
-      <div className="flex items-center gap-3 text-xs text-zinc-400">
+      <div className="flex items-center gap-3 text-xs text-ink/60">
         <form action={duplicateProgram.bind(null, programId)}>
-          <button className="transition hover:text-zinc-100">Duplicate</button>
+          <button className="transition hover:text-ink">Duplicate</button>
         </form>
-        <button onClick={() => setOpen(false)} className="transition hover:text-zinc-300">
+        <button onClick={() => setOpen(false)} className="transition hover:text-ink">
           Cancel
         </button>
       </div>

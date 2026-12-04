@@ -38,7 +38,7 @@ export function CompletionTrend({ points }: { points: TrendPoint[] }) {
     <section className="card p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="section-label">completion over time</h2>
-        <span className="display-num text-sm text-zinc-400">
+        <span className="display-num text-sm text-ink/60">
           latest {last.percent}%
         </span>
       </div>
@@ -65,7 +65,7 @@ export function CompletionTrend({ points }: { points: TrendPoint[] }) {
                 width={barW}
                 height={Math.max(1, baseline - top)}
                 rx={2}
-                className="fill-lime-400"
+                className="fill-ink"
               />
               {over != null && (
                 <rect
@@ -74,7 +74,7 @@ export function CompletionTrend({ points }: { points: TrendPoint[] }) {
                   width={barW}
                   height={Math.max(1, planY - over)}
                   rx={2}
-                  className="fill-lime-400/40"
+                  className="fill-ink/35"
                 />
               )}
             </g>
@@ -88,18 +88,18 @@ export function CompletionTrend({ points }: { points: TrendPoint[] }) {
           y1={planY}
           y2={planY}
           strokeDasharray="3 3"
-          className="stroke-zinc-500"
+          className="stroke-ink/60"
           strokeWidth={1}
         />
-        <text x={0} y={planY - 4} className="fill-zinc-500" fontSize={9}>
+        <text x={0} y={planY - 4} className="fill-ink/60" fontSize={9}>
           plan
         </text>
 
         {/* Only the ends are dated — a label per bar would be unreadable. */}
-        <text x={0} y={H - 5} className="fill-zinc-500" fontSize={9}>
+        <text x={0} y={H - 5} className="fill-ink/60" fontSize={9}>
           {fmt(points[0].date)}
         </text>
-        <text x={W} y={H - 5} textAnchor="end" className="fill-zinc-500" fontSize={9}>
+        <text x={W} y={H - 5} textAnchor="end" className="fill-ink/60" fontSize={9}>
           {fmt(last.date)}
         </text>
       </svg>

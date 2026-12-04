@@ -55,14 +55,14 @@ export function SetGrid({
                         key={setNumber}
                         type="button"
                         onClick={() => onCellTap(e.id, setNumber)}
-                        className={`min-w-14 rounded-lg border px-2 py-2 text-center text-sm metric transition ${
+                        className={`min-w-14 rounded-xl border px-2 py-2 text-center text-sm font-semibold metric transition ${
                           active
-                            ? "border-lime-400 text-lime-400"
+                            ? "border-transparent bg-ink text-canvas"
                             : entry
-                              ? "border-zinc-700 bg-zinc-800/60 text-zinc-100"
+                              ? "border-transparent bg-ink/12 text-ink"
                               : skipped
-                                ? "border-dashed border-zinc-700 text-zinc-600"
-                                : "border-zinc-800 text-zinc-500"
+                                ? "border-dashed border-ink/25 text-ink/60"
+                                : "border-transparent bg-ink/6 text-ink/35"
                         }`}
                       >
                         {skipped

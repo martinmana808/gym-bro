@@ -27,22 +27,26 @@ export default async function HistoryPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pt-6">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-6 pt-6">
       <h1 className="page-title">History</h1>
 
       {totals.completion != null && (
         <section className="card p-5">
           <div className="flex items-baseline justify-between gap-3">
             <p className="section-label">all-time completion</p>
+            {/* Beating the plan is worth marking, and with one ink the mark
+                is a solid pill rather than a second colour. */}
             <p
-              className={`display-num shrink-0 text-4xl font-bold leading-none ${
-                totals.completion > 100 ? "text-lime-400" : "text-zinc-100"
+              className={`display-num shrink-0 text-4xl font-extrabold leading-none ${
+                totals.completion > 100
+                  ? "rounded-full bg-ink px-3 py-1 text-canvas"
+                  : "text-ink"
               }`}
             >
               {totals.completion}%
             </p>
           </div>
-          <p className="mt-2.5 text-sm text-zinc-400">
+          <p className="mt-2.5 text-sm text-ink/60">
             of everything the plan has ever asked for
           </p>
         </section>
@@ -69,9 +73,8 @@ export default async function HistoryPage() {
       )}
 
       {sessions.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-zinc-700 p-10 text-center text-zinc-400">
-          <p className="text-3xl">📈</p>
-          <p className="mt-3 font-semibold text-zinc-200">Nothing finished yet</p>
+        <div className="rounded-[1.25rem] border border-dashed border-ink/25 p-10 text-center text-ink/60">
+          <p className="text-2xl font-extrabold tracking-[-0.03em] text-ink">Nothing finished yet</p>
           <p className="mt-1 text-sm">Finish a workout and it shows up here.</p>
         </div>
       )}
@@ -85,29 +88,31 @@ export default async function HistoryPage() {
             <Link
               key={s.sessionId}
               href={`/sessions/${s.sessionId}`}
-              className="card p-4 transition hover:border-zinc-700"
+              className="card card-tap p-5"
             >
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="truncate font-semibold tracking-tight">{s.dayName}</h3>
                 <span className="flex shrink-0 items-baseline gap-2.5">
                   {s.completion != null && (
                     <span
-                      className={`display-num text-sm font-semibold ${
-                        s.completion > 100 ? "text-lime-400" : "text-zinc-200"
+                      className={`display-num text-sm font-bold ${
+                        s.completion > 100
+                          ? "rounded-full bg-ink px-2 py-0.5 text-canvas"
+                          : "text-ink"
                       }`}
                     >
                       {s.completion}%
                     </span>
                   )}
-                  <span className="display-num text-sm text-zinc-400">
+                  <span className="display-num text-sm text-ink/60">
                     {formatClock(s.durationSeconds)}
                   </span>
                 </span>
               </div>
-              <p className="mt-0.5 truncate text-sm text-zinc-400">
+              <p className="mt-0.5 truncate text-sm text-ink/60">
                 {[s.programName, s.weekName].filter(Boolean).join(" · ")}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-ink/60">
                 {s.setCount} set{s.setCount === 1 ? "" : "s"} · {s.repCount} rep
                 {s.repCount === 1 ? "" : "s"}
                 {s.volume > 0 && ` · ${Math.round(s.volume).toLocaleString()} kg`}
@@ -123,7 +128,7 @@ export default async function HistoryPage() {
 function Tile({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="card px-3 py-3.5">
-      <p className="display-num text-[1.6rem] font-semibold leading-none text-zinc-100">{value}</p>
+      <p className="display-num text-[1.75rem] font-extrabold leading-none text-ink">{value}</p>
       <p className="section-label mt-1.5">{label}</p>
     </div>
   );

@@ -12,10 +12,10 @@ export function NotificationSettings() {
     return (
       <Card>
         <Title>Rest timer notifications</Title>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-1 text-sm text-ink/60">
           iOS only allows notifications once SHARP is on your home screen. Tap{" "}
-          <span className="text-zinc-200">Share ⎋</span> →{" "}
-          <span className="text-zinc-200">Add to Home Screen</span>, then open it from there.
+          <span className="text-ink">Share ⎋</span> →{" "}
+          <span className="text-ink">Add to Home Screen</span>, then open it from there.
         </p>
       </Card>
     );
@@ -28,7 +28,7 @@ export function NotificationSettings() {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Title>Rest timer notifications</Title>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-ink/60">
             {push.subscribed
               ? "This phone gets a buzz when your rest is up, even with the app closed."
               : "Get a buzz when rest is up, even if you've switched apps."}
@@ -40,10 +40,8 @@ export function NotificationSettings() {
             void (push.subscribed ? push.disable() : push.enable());
           }}
           disabled={push.busy}
-          className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${
-            push.subscribed
-              ? "border border-zinc-700 text-zinc-300 hover:border-zinc-600"
-              : "bg-lime-400 text-zinc-950 hover:bg-lime-300"
+          className={`btn shrink-0 px-5 py-2 text-sm ${
+            push.subscribed ? "btn-ghost" : "btn-primary"
           }`}
         >
           {push.busy ? "…" : push.subscribed ? "Turn off" : "Turn on"}
@@ -53,12 +51,12 @@ export function NotificationSettings() {
       {push.subscribed && (
         <button
           onClick={async () => setSent(await push.sendTest())}
-          className="mt-3 text-sm text-zinc-400 transition hover:text-zinc-100"
+          className="mt-3 text-sm text-ink/60 transition hover:text-ink"
         >
           {sent ? "Sent — check your lock screen" : "Send a test notification"}
         </button>
       )}
-      {push.error && <p className="mt-3 text-sm text-red-400">{push.error}</p>}
+      {push.error && <p className="mt-3 text-sm text-alert">{push.error}</p>}
     </Card>
   );
 }

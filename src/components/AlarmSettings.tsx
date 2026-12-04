@@ -24,9 +24,9 @@ export function AlarmSettings() {
     <section className="card p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-semibold tracking-tight">Rest alarm volume</h2>
-        <span className="display-num text-sm text-zinc-400">{pct === 0 ? "Silent" : `${pct}%`}</span>
+        <span className="display-num text-sm text-ink/60">{pct === 0 ? "Silent" : `${pct}%`}</span>
       </div>
-      <p className="mt-1 text-sm text-zinc-400">
+      <p className="mt-1 text-sm text-ink/60">
         The beep when your rest is up. The phone still vibrates at zero volume.
       </p>
 
@@ -41,7 +41,10 @@ export function AlarmSettings() {
         // Dragging is a gesture, so it's also the moment iOS will let us open
         // the audio context — do it here and the first real alarm can sound.
         onPointerDown={() => primeAudio()}
-        className="mt-4 w-full accent-lime-400"
+        className="range mt-4 w-full"
+        // The track is drawn in CSS from this, so the empty half is ink at
+        // 12% rather than the browser's grey.
+        style={{ "--v": `${pct}%` } as React.CSSProperties}
       />
 
       <button

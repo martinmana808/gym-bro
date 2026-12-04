@@ -40,10 +40,10 @@ export function FinishedSets({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.15em] text-zinc-400">Sets</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-[0.15em] text-ink/60">Sets</h2>
         <button
           onClick={() => setEditMode((v) => !v)}
-          className="text-sm text-zinc-400 transition hover:text-zinc-100"
+          className="text-sm text-ink/60 transition hover:text-ink"
         >
           {editMode ? "Done editing" : "Edit sets"}
         </button>
@@ -80,7 +80,7 @@ export function FinishedSets({
                 className="well px-4 py-3"
               >
                 {grouped && (
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink/60">
                     {blockLabel(block.exercises.length)}
                   </p>
                 )}
@@ -89,22 +89,22 @@ export function FinishedSets({
                     <div key={r.exercise.id}>
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="font-medium">{r.exercise.name}</span>
-                        <span className="whitespace-nowrap text-sm metric text-zinc-300">
+                        <span className="whitespace-nowrap text-sm metric text-ink">
                           {r.sets.map((l) => formatLoggedSet(l, r.exercise.weightUnit)).join(" · ")}
                         </span>
                       </div>
-                      {r.note && <p className="mt-0.5 text-sm text-zinc-400">{r.note}</p>}
+                      {r.note && <p className="mt-0.5 text-sm text-ink/60">{r.note}</p>}
                     </div>
                   ))}
                 </div>
               </div>
             );
           })}
-          {entries.size === 0 && <p className="text-sm text-zinc-400">No sets were logged.</p>}
+          {entries.size === 0 && <p className="text-sm text-ink/60">No sets were logged.</p>}
         </>
       )}
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-alert">{error}</p>}
 
       {editing && (
         <SetEditor
@@ -150,18 +150,18 @@ function SetEditor({
   const unit = exercise.weightUnit;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-zinc-900/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/60" onClick={onClose}>
       <div
-        className="mx-auto w-full max-w-md rounded-t-3xl border-t border-zinc-800 bg-zinc-950 p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        className="mx-auto w-full max-w-md rounded-t-3xl border-t border-ink/12 bg-canvas p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
       >
         <p className="section-label">
           Set {setNumber}
         </p>
-        <h3 className="mt-1 text-xl font-bold tracking-tight">{exercise.name}</h3>
+        <h3 className="mt-1 text-xl font-extrabold tracking-[-0.03em]">{exercise.name}</h3>
         <div className="mt-4 flex flex-col gap-3">
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm text-zinc-400">
+            <span className="text-sm text-ink/60">
               {unit === "bricks" ? "Weight (bricks)" : "Weight (kg)"}
             </span>
             <NumberSelect
@@ -175,12 +175,12 @@ function SetEditor({
           </label>
           {isTime ? (
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-zinc-400">Seconds</span>
+              <span className="text-sm text-ink/60">Seconds</span>
               <NumberSelect value={seconds} onChange={setSeconds} min={5} max={300} step={5} />
             </label>
           ) : (
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-zinc-400">Reps</span>
+              <span className="text-sm text-ink/60">Reps</span>
               <NumberSelect value={reps} onChange={setReps} min={0} max={60} step={1} />
             </label>
           )}
@@ -198,7 +198,7 @@ function SetEditor({
               hitTarget: !!entry?.hitTarget && reps !== "" && Number(reps) === entry.reps,
             })
           }
-          className="mt-4 w-full rounded-2xl bg-lime-400 py-3.5 font-bold text-zinc-950 transition hover:bg-lime-300"
+          className="btn btn-primary mt-4 w-full py-3.5"
         >
           Save set
         </button>

@@ -29,10 +29,10 @@ export function WeekTabs({
             <Link
               key={w.position}
               href={`${basePath}?week=${w.position}`}
-              className={`rounded-full border px-3 py-1.5 text-sm transition ${
+              className={`rounded-full px-4 py-2 text-sm transition ${
                 w.position === selectedWeek
-                  ? "border-lime-400 bg-lime-400/10 font-medium text-lime-400"
-                  : "border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200"
+                  ? "bg-ink font-semibold text-canvas"
+                  : "bg-ink/6 text-ink hover:bg-ink/12"
               }`}
             >
               {w.name}
@@ -40,7 +40,7 @@ export function WeekTabs({
           ))}
           <form action={addWeek.bind(null, programId, selectedWeek)}>
             <button
-              className="rounded-full border border-dashed border-zinc-700 px-3 py-1.5 text-sm text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
+              className="rounded-full border border-dashed border-ink/25 px-4 py-2 text-sm text-ink/60 transition hover:border-ink hover:text-ink"
               title="Copy the current week forward"
             >
               + Week
@@ -51,7 +51,7 @@ export function WeekTabs({
         {active && !editing && (
           <button
             onClick={() => setEditing(true)}
-            className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-200"
+            className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-ink/60 transition hover:text-ink"
           >
             Edit
           </button>
@@ -72,11 +72,11 @@ export function WeekTabs({
               defaultValue={active.name}
               autoFocus
               aria-label="Week name"
-              className="w-32 rounded-lg border border-zinc-700 bg-zinc-900/60 px-2 py-1 text-sm text-zinc-100 focus:border-lime-400 focus:outline-none"
+              className="field w-32 px-3 py-1.5 text-sm"
             />
-            <button className="text-sm font-medium text-lime-400">Save</button>
+            <button className="text-sm font-medium text-ink">Save</button>
           </form>
-          <div className="flex items-center gap-3 text-xs text-zinc-400">
+          <div className="flex items-center gap-3 text-xs text-ink/60">
             {weeks.length > 1 && (
               <form
                 action={deleteWeek.bind(null, programId, selectedWeek)}
@@ -89,10 +89,10 @@ export function WeekTabs({
                     e.preventDefault();
                 }}
               >
-                <button className="transition hover:text-red-400">Delete week</button>
+                <button className="transition hover:text-alert">Delete week</button>
               </form>
             )}
-            <button onClick={() => setEditing(false)} className="transition hover:text-zinc-300">
+            <button onClick={() => setEditing(false)} className="transition hover:text-ink">
               Cancel
             </button>
           </div>

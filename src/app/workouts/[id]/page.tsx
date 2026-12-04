@@ -7,6 +7,7 @@ import { WeekTabs } from "@/components/WeekTabs";
 import { DaysList } from "@/components/DaysList";
 import { HubActions } from "@/components/HubActions";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
+import { BackLink } from "@/components/BackLink";
 
 export const dynamic = "force-dynamic";
 
@@ -25,17 +26,11 @@ export default async function WorkoutHubPage({
   if (!hub) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pt-6">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-6 pt-6">
+      <BackLink href="/workouts" />
       <header className="flex items-center gap-3">
-        <Link
-          href="/workouts"
-          aria-label="Back to workouts"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-zinc-800 bg-zinc-900/60 text-lg text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
-        >
-          ←
-        </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold tracking-tight">{hub.program.name}</h1>
+          <h1 className="page-title truncate">{hub.program.name}</h1>
         </div>
         <HubActions programId={hub.program.id} name={hub.program.name} />
       </header>
@@ -56,7 +51,7 @@ export default async function WorkoutHubPage({
 
       <Link
         href={`/workouts/${hub.program.id}/sheet`}
-        className="card px-4 py-3 text-center text-sm font-medium text-zinc-300 transition hover:border-zinc-700"
+        className="card card-tap px-4 py-3 text-center text-sm font-medium text-ink"
       >
         📊 Spreadsheet view — all weeks &amp; sessions
       </Link>
@@ -64,7 +59,7 @@ export default async function WorkoutHubPage({
       <form action={deleteProgram.bind(null, hub.program.id)} className="mt-2 text-center">
         <ConfirmSubmit
           message={`Delete the whole "${hub.program.name}" workout — every day, week and session? This cannot be undone.`}
-          className="text-sm text-zinc-500 transition hover:text-red-400"
+          className="text-sm text-ink/60 transition hover:text-alert"
         >
           Delete workout
         </ConfirmSubmit>

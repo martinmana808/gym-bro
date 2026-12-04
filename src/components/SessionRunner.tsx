@@ -435,7 +435,7 @@ export function SessionRunner({
   return (
     <>
       <div
-        className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-4"
+        className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-4"
         style={{ paddingBottom: CHROME_SPACE }}
       >
         <div className="flex items-center gap-3 pb-2">
@@ -448,9 +448,9 @@ export function SessionRunner({
             ←
           </Link>
           {/* The widget below has no room for these, but they're worth keeping. */}
-          <p className="flex-1 text-sm text-zinc-400">
+          <p className="flex-1 text-sm text-ink/60">
             <span className="display-num">{elapsed}</span>
-            {paused && <span className="text-zinc-400"> · paused</span>} · {logs.size}/
+            {paused && <span className="text-ink/60"> · paused</span>} · {logs.size}/
             {setSteps.length} sets
             {skipped.size > 0 && (
               <>
@@ -459,7 +459,7 @@ export function SessionRunner({
                     under the widget — you'd never see it. */}
                 <button
                   onClick={undoSkips}
-                  className="underline decoration-dotted underline-offset-2 transition hover:text-zinc-200"
+                  className="underline decoration-dotted underline-offset-2 transition hover:text-ink"
                 >
                   {skipped.size} skipped · undo
                 </button>
@@ -473,7 +473,7 @@ export function SessionRunner({
             <button
               onClick={finish}
               disabled={discarding}
-              className="btn btn-ghost shrink-0 rounded-full px-3 py-1.5 text-xs uppercase tracking-wider hover:!border-red-500/60 hover:!text-red-400"
+              className="btn btn-ghost shrink-0 rounded-full px-3 py-1.5 text-xs uppercase tracking-wider hover:!border-alert hover:!text-alert"
             >
               Finish
             </button>
@@ -520,24 +520,23 @@ export function SessionRunner({
           justDid={justDid}
         />
       ) : done ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <p className="text-5xl">🏁</p>
-          <h2 className="text-3xl font-bold tracking-tight">
-            {skipped.size > 0 ? "Nothing left to do" : "All sets logged!"}
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+          <h2 className="hero">
+            {skipped.size > 0 ? "Nothing left" : "All sets logged"}
           </h2>
-          <p className="text-zinc-400">
+          <p className="text-ink/60">
             {skipped.size > 0 && (
               <>
                 {skipped.size} set{skipped.size === 1 ? "" : "s"} skipped.{" "}
               </>
             )}
-            Hit <span className="font-medium text-lime-400">Finish</span> to stamp your workout
+            Hit <span className="font-medium text-ink">Finish</span> to stamp your workout
             time.
           </p>
           <button
             onClick={finish}
             disabled={finishing || discarding}
-            className="mt-2 rounded-2xl bg-lime-400 px-10 py-4 text-lg font-bold text-zinc-950 transition hover:bg-lime-300 disabled:opacity-50"
+            className="btn btn-primary mt-2 px-10 py-4 text-lg"
           >
             {finishing ? "Finishing…" : "Finish workout"}
           </button>
@@ -545,34 +544,34 @@ export function SessionRunner({
       ) : step ? (
         <div className="flex flex-1 flex-col gap-5 pt-6">
           <div className="card p-4">
-            <p className="section-label !text-zinc-500">
+            <p className="section-label !text-ink/60">
               {step.blockSize > 1
                 ? `${blockLabel(step.blockSize)} ${step.posInRound}/${step.blockSize} · Round ${step.round}/${step.rounds}`
                 : `Set ${step.round}/${step.rounds}`}
             </p>
             <div className="mt-2 flex items-start gap-2">
-              <h2 className="flex-1 text-3xl font-bold tracking-tight">{step.exercise.name}</h2>
+              <h2 className="page-title flex-1">{step.exercise.name}</h2>
               {alreadyLogged && (
-                <span className="mt-1.5 shrink-0 rounded-full bg-lime-400/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-lime-400">
+                <span className="mt-1.5 shrink-0 rounded-full bg-ink/12 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink">
                   ✓ Done
                 </span>
               )}
             </div>
             {step.exercise.note && (
-              <p className="mt-1 text-sm text-zinc-400">{step.exercise.note}</p>
+              <p className="mt-1 text-sm text-ink/60">{step.exercise.note}</p>
             )}
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
-              <span className="metric rounded-full bg-white/5 px-3 py-1 text-zinc-200">
+              <span className="metric rounded-full bg-ink/6 px-3 py-1 text-ink">
                 {formatTarget(step.exercise)}
                 {step.exercise.targetWeight != null ? ` · ${formatTargetWeight(step.exercise)}` : ""}
               </span>
               {alreadyLogged && logged && (
-                <span className="rounded-full bg-lime-400/10 px-3 py-1 metric text-lime-400">
+                <span className="rounded-full bg-ink/6 px-3 py-1 metric text-ink">
                   Logged {formatLoggedSet(logged, step.exercise.weightUnit)}
                 </span>
               )}
               {prev && (
-                <span className="metric rounded-full bg-white/5 px-3 py-1 text-zinc-400">
+                <span className="metric rounded-full bg-ink/6 px-3 py-1 text-ink/60">
                   last {formatLoggedSet(prev, step.exercise.weightUnit)}
                 </span>
               )}
@@ -616,7 +615,7 @@ export function SessionRunner({
                     <span className="field-label">
                       Reps
                       {step.exercise.repScheme === "failure" && (
-                        <span className="text-zinc-500"> · to failure</span>
+                        <span className="text-ink/60"> · to failure</span>
                       )}
                     </span>
                     <NumberSelect
@@ -663,7 +662,7 @@ export function SessionRunner({
             </div>
           )}
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-alert">{error}</p>}
           <SyncLine sync={sync} onRetry={retry} />
 
           <button
@@ -692,11 +691,11 @@ export function SessionRunner({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 text-sm text-zinc-400">
+          <div className="flex items-center justify-between gap-3 text-sm text-ink/60">
             <button
               onClick={() => setSetIndex((i) => Math.max(0, i - 1))}
               disabled={setIndex === 0}
-              className="rounded-lg px-2 py-1 transition hover:text-zinc-300 disabled:opacity-30"
+              className="rounded-full px-2 py-1 transition hover:text-ink disabled:opacity-30"
             >
               ← Previous set
             </button>
@@ -705,20 +704,20 @@ export function SessionRunner({
           <button
             onClick={discard}
             disabled={discarding || finishing}
-            className="mx-auto mt-auto pt-4 text-xs text-zinc-500 transition hover:text-red-400 disabled:opacity-50"
+            className="mx-auto mt-auto pt-4 text-xs text-ink/60 transition hover:text-alert disabled:opacity-50"
           >
             {discarding ? "Discarding…" : "Discard session"}
           </button>
         </div>
       ) : (
-        <p className="pt-10 text-center text-zinc-400">This workout has no exercises yet.</p>
+        <p className="pt-10 text-center text-ink/60">This workout has no exercises yet.</p>
       )}
 
       {showGrid && (
-        <div className="fixed inset-0 z-30 overflow-y-auto bg-zinc-950/95 backdrop-blur">
+        <div className="fixed inset-0 z-30 overflow-y-auto bg-canvas/95 backdrop-blur">
           {/* Fixed overlays sit outside <body>'s padding, so they carry their own inset. */}
           <div
-            className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-[max(1.5rem,env(safe-area-inset-top))]"
+            className="mx-auto flex w-full max-w-md flex-col gap-5 px-6 pt-[max(1.5rem,env(safe-area-inset-top))]"
             style={{ paddingBottom: CHROME_SPACE }}
           >
             <header className="flex items-center justify-between">
@@ -726,7 +725,7 @@ export function SessionRunner({
               <button
                 onClick={() => setShowGrid(false)}
                 aria-label="Close"
-                className="grid size-10 place-items-center rounded-full border border-zinc-800 bg-zinc-900/60 text-zinc-400 transition hover:text-zinc-100"
+                className="grid size-10 place-items-center rounded-full bg-ink/12 text-ink transition active:scale-95"
               >
                 ✕
               </button>
@@ -804,11 +803,11 @@ function SyncLine({ sync, onRetry }: { sync: OutboxStatus; onRetry: () => void }
 
   if (sync.problem) {
     return (
-      <p className="text-sm text-red-400">
+      <p className="text-sm text-alert">
         {sync.problem}{" "}
         <button
           onClick={onRetry}
-          className="underline decoration-dotted underline-offset-2 hover:text-red-300"
+          className="underline decoration-dotted underline-offset-2 hover:text-alert"
         >
           Try again
         </button>
@@ -816,14 +815,14 @@ function SyncLine({ sync, onRetry }: { sync: OutboxStatus; onRetry: () => void }
     );
   }
   if (!anyPending) {
-    return sync.justSaved ? <p className="text-sm text-lime-400">Saved</p> : null;
+    return sync.justSaved ? <p className="text-sm text-ink">Saved</p> : null;
   }
   if (!waited && !sync.stuck) return null;
 
   const { sets } = sync.pending;
   const what = sets > 0 ? `${sets} set${sets === 1 ? "" : "s"}` : "Changes";
   return (
-    <p className={`text-sm ${sync.stuck ? "text-amber-400" : "text-zinc-400"}`}>
+    <p className={`text-sm ${sync.stuck ? "text-ink" : "text-ink/60"}`}>
       {sync.stuck
         ? `Can't reach the server — ${what.toLowerCase()} still on your phone. Still trying.`
         : `${what} waiting to upload`}
@@ -849,17 +848,16 @@ function FinishingScreen({
   const waiting = sync.pending.sets + sync.pending.other > 0;
   if (!waiting) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="text-5xl">🏁</p>
-        <h2 className="text-3xl font-bold tracking-tight">Finishing…</h2>
+      <div className="flex flex-1 flex-col items-center justify-center text-center">
+        <h2 className="hero">Finishing…</h2>
       </div>
     );
   }
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-      <p className="text-5xl">✅</p>
-      <h2 className="text-3xl font-bold tracking-tight">Saved on your phone</h2>
-      <p className="max-w-xs text-zinc-400">
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+      <h2 className="hero">Saved</h2>
+      <p className="max-w-xs text-ink/60">
+        On your phone.{" "}
         Workout done — <span className="display-num">{elapsed}</span>. It uploads on its own
         as soon as you have signal, so you can close the app.
       </p>
@@ -882,7 +880,7 @@ function TodayNote({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-3 text-left text-sm text-zinc-400 transition hover:text-zinc-300"
+        className="mt-3 text-left text-sm text-ink/60 transition hover:text-ink"
       >
         + Add note for today
       </button>
@@ -890,7 +888,7 @@ function TodayNote({
   }
   return (
     <input
-      className="mt-3 w-full rounded-xl border border-zinc-800 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-lime-400 focus:outline-none"
+      className="field mt-3 w-full px-3.5 py-2.5 text-sm"
       value={value}
       placeholder="Note for today (e.g. felt weak, machine taken)"
       onChange={(e) => setValue(e.target.value)}
@@ -926,39 +924,39 @@ function FinishConfirm({
   return (
     <div className="flex flex-1 flex-col justify-center gap-6 py-6">
       <div className="text-center">
-        <h2 className="text-3xl font-bold tracking-tight">Finish workout?</h2>
-        <p className="metric mt-2 text-zinc-400">
+        <h2 className="page-title">Finish workout?</h2>
+        <p className="metric mt-2 text-ink/60">
           {loggedSets} of {totalSets} sets · {elapsed}
         </p>
         {pendingSets > 0 && (
-          <p className="mt-2 text-sm text-amber-400">
+          <p className="mt-2 text-sm text-ink">
             {pendingSets} set{pendingSets === 1 ? "" : "s"} still to go.
           </p>
         )}
       </div>
 
       <label className="flex flex-col gap-2">
-        <span className="section-label !text-zinc-500">Anything else today?</span>
+        <span className="section-label !text-ink/60">Anything else today?</span>
         <textarea
           autoFocus
           rows={3}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="20min cardio, two extra chest exercises…"
-          className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-lime-400 focus:outline-none"
+          className="field w-full resize-none px-3.5 py-2.5 text-sm"
         />
       </label>
 
       <div className="flex flex-col gap-3">
         <button
           onClick={() => onConfirm(note)}
-          className="rounded-2xl bg-lime-400 px-10 py-4 text-lg font-bold text-zinc-950 transition hover:bg-lime-300"
+          className="btn btn-primary px-10 py-4 text-lg"
         >
           Finish workout
         </button>
         <button
           onClick={onCancel}
-          className="btn btn-ghost rounded-2xl px-6 py-3 text-sm uppercase tracking-wider"
+          className="btn btn-ghost px-6 py-3 text-sm uppercase tracking-wider"
         >
           Keep going
         </button>
@@ -992,32 +990,30 @@ function RestScreen({
   const pct = total > 0 ? Math.max(0, Math.min(1, remaining / total)) : 0;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
-      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-sky-400">Rest</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-ink">Rest</p>
       {justDid && (
-        <p className="-mb-2 text-sm text-zinc-400">
-          Just did <span className="font-semibold text-lime-400">{justDid}</span>
+        <p className="-mb-2 text-sm text-ink/60">
+          Just did <span className="font-semibold text-ink">{justDid}</span>
         </p>
       )}
       <div
         className="grid size-52 place-items-center rounded-full"
         style={{
-          background: `conic-gradient(var(--color-sky-400) ${pct * 360}deg, var(--color-zinc-800) 0deg)`,
+          background: `conic-gradient(var(--color-ink) ${pct * 360}deg, color-mix(in srgb, var(--color-ink) 12%, transparent) 0deg)`,
         }}
       >
-        <div className="grid size-[11.5rem] place-items-center rounded-full bg-zinc-950">
-          <span className="display-num text-6xl font-semibold">
-            {formatClock(remaining)}
-          </span>
+        <div className="grid size-[11.5rem] place-items-center rounded-full bg-canvas">
+          <span className="hero">{formatClock(remaining)}</span>
         </div>
       </div>
       {nextUp && (
         <div className="w-full">
-          <p className="text-zinc-400">
-            Next up: <span className="font-medium text-zinc-100">{nextUp}</span>
+          <p className="text-ink/60">
+            Next up: <span className="font-medium text-ink">{nextUp}</span>
           </p>
           {/* The load, so you can load the bar before the timer runs out. */}
           {nextTarget && (
-            <p className="mt-1 text-lg font-semibold metric text-sky-400">{nextTarget}</p>
+            <p className="mt-1 text-lg font-semibold metric text-ink">{nextTarget}</p>
           )}
           <div className="mt-3 text-left">{rundown}</div>
         </div>
@@ -1031,7 +1027,7 @@ function RestScreen({
         </button>
         <button
           onClick={onSkip}
-          className="btn bg-sky-400 px-6 py-3.5 text-zinc-950 hover:bg-sky-300"
+          className="btn btn-primary px-6 py-3.5"
         >
           Skip rest
         </button>
@@ -1039,7 +1035,7 @@ function RestScreen({
       {/* Leaves the clock running — it carries on in the bottom widget. */}
       <button
         onClick={onDismiss}
-        className="text-sm text-zinc-400 underline underline-offset-4 transition hover:text-zinc-200"
+        className="text-sm text-ink/60 underline underline-offset-4 transition hover:text-ink"
       >
         Dismiss — keep the timer running
       </button>
@@ -1064,8 +1060,8 @@ function BlockRundown({
 }) {
   if (!block || block.exercises.length < 2) return null;
   return (
-    <div className="mt-3 well/40 p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+    <div className="mt-3 well p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink/60">
         {blockLabel(block.exercises.length)} · back to back
       </p>
       <ul className="mt-1.5 flex flex-col gap-1">
@@ -1077,10 +1073,10 @@ function BlockRundown({
               key={e.id}
               className={`flex items-baseline justify-between gap-3 text-sm ${
                 isSkipped
-                  ? "text-zinc-600 line-through"
+                  ? "text-ink/60 line-through"
                   : isCurrent
-                    ? "font-semibold text-zinc-100"
-                    : "text-zinc-400"
+                    ? "font-semibold text-ink"
+                    : "text-ink/60"
               }`}
             >
               <span className="truncate">

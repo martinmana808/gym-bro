@@ -1,16 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { AppChrome } from "@/components/AppChrome";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
@@ -18,12 +13,12 @@ export const metadata: Metadata = {
   title: "SHARP",
   description: "Your workout routine, tracked set by set.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "SHARP" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "SHARP" },
   icons: { icon: "/icon-192.png", apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#09090b",
+  themeColor: "#e8fe53",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -37,18 +32,18 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} min-h-[100dvh] antialiased`}
+      className={`${inter.variable} min-h-[100dvh] antialiased`}
     >
       {/* Installed on iOS there is no browser chrome, and viewportFit:"cover"
           lets us draw under the status bar — so every page needs the top inset
           or the first row of controls sits beneath the clock. */}
-      <body className="flex min-h-[100dvh] flex-col pt-[env(safe-area-inset-top)] text-zinc-100">
+      <body className="flex min-h-[100dvh] flex-col pt-[env(safe-area-inset-top)] text-ink">
         {/* Padding alone only moves the *start* of the page — scrolled content
             still passes under the translucent iOS status bar. This opaque strip
             sits over that area so the clock and battery stay readable. */}
         <div
           aria-hidden
-          className="fixed inset-x-0 top-0 z-[90] h-[env(safe-area-inset-top)] bg-[#09090b]"
+          className="fixed inset-x-0 top-0 z-[90] h-[env(safe-area-inset-top)] bg-canvas"
         />
         <ServiceWorkerRegistrar />
         {children}

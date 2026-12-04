@@ -143,4 +143,12 @@ format the whole *Life data* folder uses.
 - **Domain logic** (`src/lib/workout.ts`) — flattening a workout into the
   ordered runner steps (sets, supersets rounds, rest insertion) is pure and
   unit-tested.
+- **Two colours, no more** (`src/app/globals.css`) — the whole app is one
+  INK (`#0a0a0a`) on one BACKGROUND (`#e8fe53`), light mode only. Every grey,
+  divider, disabled state and empty track is the ink at 60 / 35 / 25 / 12 / 6
+  percent; there is no third colour and no accent. Change `--color-ink` and
+  `--color-canvas` and the app changes its whole look. Red (`text-alert`) is
+  the one exception, for errors and destructive actions, as a word or a dot —
+  never a background. States that used to be colour-coded (resting, done,
+  over the plan) now say so in words, in weight, or in a solid ink pill.
 - Design notes: `docs/superpowers/specs/2026-07-03-gym-bro-design.md`.

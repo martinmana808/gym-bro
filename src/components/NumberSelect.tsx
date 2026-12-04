@@ -4,9 +4,7 @@ import { useState } from "react";
 import { numberOptions } from "@/lib/workout";
 import { WheelPicker } from "@/components/WheelPicker";
 
-const selectField =
-  "w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-left text-zinc-100 " +
-  "transition focus:border-lime-400 focus:outline-none";
+const selectField = "field w-full px-3.5 py-2.5 text-left";
 
 /**
  * A number field that opens an iOS-style wheel picker. (A native <select> is no
@@ -46,7 +44,7 @@ export function NumberSelect({
         className={`${className ?? selectField} flex items-center justify-between gap-2`}
       >
         <span className="metric">{value === "" ? blankLabel : value}</span>
-        <span aria-hidden className="text-xs text-zinc-400">
+        <span aria-hidden className="text-xs text-ink/60">
           ⌄
         </span>
       </button>

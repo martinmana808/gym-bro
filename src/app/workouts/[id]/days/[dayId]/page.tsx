@@ -21,6 +21,7 @@ import {
 } from "@/lib/workout";
 import { deriveWeeks } from "@/lib/weeks";
 import { WeekTabs } from "@/components/WeekTabs";
+import { BackLink } from "@/components/BackLink";
 
 export const dynamic = "force-dynamic";
 
@@ -80,24 +81,18 @@ export default async function DayDetailPage({
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-10 pt-6">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 pb-10 pt-6">
+      <BackLink href={`/workouts/${programId}`} />
       <header className="flex items-center gap-3">
-        <Link
-          href={`/workouts/${programId}`}
-          aria-label="Back to workout"
-          className="btn btn-ghost size-10 shrink-0 rounded-full text-lg"
-        >
-          ←
-        </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold tracking-tight">{workout.name}</h1>
-          <p className="text-sm text-zinc-500">
+          <h1 className="page-title truncate">{workout.name}</h1>
+          <p className="text-sm text-ink/60">
             Rest <span className="metric">{formatSeconds(workout.defaultRestSeconds)}</span>
           </p>
         </div>
         <Link
           href={`/workouts/${programId}/days/${dayId}/edit?week=${selectedWeek}`}
-          className="btn btn-ghost rounded-full px-4 py-2 text-sm"
+          className="btn btn-ghost px-5 py-2 text-sm"
         >
           Edit
         </Link>
@@ -135,16 +130,16 @@ export default async function DayDetailPage({
                     {section}
                   </p>
                 )}
-                <div className="card divide-y divide-white/5">
+                <div className="card divide-y divide-ink/12">
                   {block.exercises.map((e) => (
                     <div
                       key={e.id}
                       className="flex items-baseline justify-between gap-4 px-4 py-2.5"
                     >
-                      <span className="min-w-0 flex-1 truncate text-[0.9375rem] text-zinc-300">
+                      <span className="min-w-0 flex-1 truncate text-[0.9375rem] text-ink">
                         {e.name}
                       </span>
-                      <span className="metric whitespace-nowrap text-sm text-zinc-100">
+                      <span className="metric whitespace-nowrap text-sm text-ink">
                         {formatTarget(e)}
                         {e.targetWeight != null && ` · ${formatTargetWeight(e)}`}
                         {e.restOverrideSeconds != null && ` · rest ${formatSeconds(e.restOverrideSeconds)}`}
@@ -156,23 +151,23 @@ export default async function DayDetailPage({
             );
           })}
           {blocks.length === 0 && (
-            <p className="text-sm text-zinc-400">No exercises yet — hit Edit to add some.</p>
+            <p className="text-sm text-ink/60">No exercises yet — hit Edit to add some.</p>
           )}
         </div>
       </section>
 
       <section>
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-zinc-400">History</h2>
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-ink/60">History</h2>
         {columns.length === 0 ? (
-          <p className="text-sm text-zinc-400">
+          <p className="text-sm text-ink/60">
             No finished sessions in this week yet. Your logged sets will show up here, one column per
             session.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-zinc-800">
+          <div className="card overflow-x-auto">
             <table className="w-full min-w-max text-sm">
               <thead>
-                <tr className="border-b border-zinc-800 bg-zinc-900/60 text-left text-zinc-400">
+                <tr className="border-b border-ink/12 bg-ink/6 text-left text-ink/60">
                   <th className="px-3 py-2.5 font-medium">Exercise</th>
                   <th className="px-3 py-2.5 font-medium">Target</th>
                   <th className="px-3 py-2.5 font-medium">Weight</th>
@@ -182,9 +177,9 @@ export default async function DayDetailPage({
                       : 0;
                     return (
                       <th key={s.id} className="px-3 py-2 font-medium align-top">
-                        <Link href={`/sessions/${s.id}`} className="block transition hover:text-zinc-100">
+                        <Link href={`/sessions/${s.id}`} className="block transition hover:text-ink">
                           {s.startedAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                          <span className="block text-[11px] font-normal metric text-zinc-400">
+                          <span className="block text-[11px] font-normal metric text-ink/60">
                             {durationSeconds > 0 ? formatClock(durationSeconds) : "—"}
                           </span>
                         </Link>
@@ -203,26 +198,26 @@ export default async function DayDetailPage({
                   return (
                     <Fragment key={e.id}>
                       {showSection && (
-                        <tr className="border-b border-zinc-800 bg-zinc-950">
+                        <tr className="border-b border-ink/12 bg-canvas">
                           <td
                             colSpan={3 + columns.length}
-                            className="border-l-2 border-lime-400 px-3 py-1.5 section-label"
+                            className="border-l-2 border-ink/25 px-3 py-1.5 section-label"
                           >
                             {section}
                           </td>
                         </tr>
                       )}
-                      <tr className="border-b border-zinc-800 last:border-0 even:bg-zinc-900/30">
-                        <td className={`px-3 py-2.5 font-medium ${grouped ? "border-l-2 border-lime-400/50" : ""}`}>
+                      <tr className="border-b border-ink/12 last:border-0 even:bg-ink/6">
+                        <td className={`px-3 py-2.5 font-medium ${grouped ? "border-l-2 border-ink/25" : ""}`}>
                           {e.name}
                           {grouped && group?.firstId === e.id && (
-                            <span className="ml-2 rounded bg-lime-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-lime-400/80">
+                            <span className="ml-2 rounded-full bg-ink/12 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink">
                               {group.label}
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-zinc-400">{formatTarget(e)}</td>
-                        <td className="px-3 py-2.5 metric text-zinc-300">
+                        <td className="px-3 py-2.5 text-ink/60">{formatTarget(e)}</td>
+                        <td className="px-3 py-2.5 metric text-ink">
                           {formatCurrentWeight(currentWeight(e.id), e.weightUnit)}
                         </td>
                         {columns.map((s) => {
@@ -232,7 +227,7 @@ export default async function DayDetailPage({
                             <td key={s.id} className="whitespace-nowrap px-3 py-2.5 metric">
                               {formatExerciseSessionCell(e, logs)}
                               {note && (
-                                <span title={note} className="ml-0.5 cursor-help text-lime-400">
+                                <span title={note} className="ml-0.5 cursor-help text-ink">
                                   *
                                 </span>
                               )}

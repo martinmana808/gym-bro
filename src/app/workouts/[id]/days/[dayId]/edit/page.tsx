@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/auth";
 import { getDayCellVariationId, getVariationStructure, listDayVariations } from "@/db/queries";
@@ -8,6 +7,7 @@ import { WeekTargetsEditor } from "@/components/WeekTargetsEditor";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { deleteDay } from "@/app/actions";
 import { WeekTabs } from "@/components/WeekTabs";
+import { BackLink } from "@/components/BackLink";
 
 export const dynamic = "force-dynamic";
 
@@ -39,21 +39,13 @@ export default async function EditCellPage({
   const isFirstWeek = selectedWeek === weeks[0].position;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pt-6">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-6 pt-6">
+      <BackLink href={`/workouts/${programId}/days/${dayId}?week=${selectedWeek}`} />
       <header className="flex items-center gap-3">
-        <Link
-          href={`/workouts/${programId}/days/${dayId}?week=${selectedWeek}`}
-          aria-label="Back to day"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-zinc-800 bg-zinc-900/60 text-lg text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
-        >
-          ←
-        </Link>
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight">
-            {isFirstWeek ? "Edit day" : "Edit week"}
-          </h1>
-          <p className="truncate text-sm text-zinc-400">
-            {workout.name} · <span className="text-lime-400">{weeks.find((w) => w.position === selectedWeek)?.name}</span>
+          <h1 className="page-title">{isFirstWeek ? "Edit day" : "Edit week"}</h1>
+          <p className="truncate text-sm text-ink/60">
+            {workout.name} · <span className="text-ink">{weeks.find((w) => w.position === selectedWeek)?.name}</span>
           </p>
         </div>
       </header>
@@ -119,7 +111,7 @@ export default async function EditCellPage({
         <form action={deleteDay.bind(null, dayId)} className="mt-2 text-center">
           <ConfirmSubmit
             message={`Delete "${workout.name}" and all its weeks and sessions? This cannot be undone.`}
-            className="text-sm text-zinc-500 transition hover:text-red-400"
+            className="text-sm text-ink/60 transition hover:text-alert"
           >
             Delete day
           </ConfirmSubmit>

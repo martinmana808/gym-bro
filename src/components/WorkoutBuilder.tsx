@@ -36,9 +36,7 @@ const emptyExercise = (): ExerciseDraft => ({
   targetWeight: null,
 });
 
-const field =
-  "w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-zinc-100 " +
-  "placeholder:text-zinc-600 transition focus:border-lime-400 focus:outline-none";
+const field = "field w-full px-3.5 py-2.5";
 
 export function WorkoutBuilder({
   variationId,
@@ -128,7 +126,7 @@ export function WorkoutBuilder({
   return (
     <div className="flex flex-col gap-5 pb-28">
       <label className="flex flex-col gap-1.5">
-        <span className="text-sm text-zinc-400">{nameLabel}</span>
+        <span className="text-sm text-ink/60">{nameLabel}</span>
         <input
           className={field}
           value={name}
@@ -138,7 +136,7 @@ export function WorkoutBuilder({
       </label>
 
       <label className="flex flex-col gap-1.5">
-        <span className="text-sm text-zinc-400">Default rest between sets (seconds)</span>
+        <span className="text-sm text-ink/60">Default rest between sets (seconds)</span>
         <NumberSelect
           min={0}
           max={300}
@@ -153,10 +151,10 @@ export function WorkoutBuilder({
           return (
             <div
               key={item.key}
-              className="flex items-center gap-2 border-l-2 border-lime-400 bg-lime-400/5 py-2 pl-3 pr-2"
+              className="flex items-center gap-2 rounded-xl border-l-2 border-ink/25 bg-ink/6 py-2 pl-3 pr-2"
             >
               <input
-                className="w-full flex-1 bg-transparent section-label placeholder:text-lime-400/40 focus:outline-none"
+                className="w-full flex-1 bg-transparent section-label placeholder:text-ink/35 focus:outline-none"
                 value={item.name}
                 onChange={(ev) =>
                   setItems((its) =>
@@ -167,7 +165,7 @@ export function WorkoutBuilder({
                 }
                 placeholder="Muscle group, e.g. Biceps"
               />
-              <div className="flex gap-1 text-zinc-400">
+              <div className="flex gap-1 text-ink/60">
                 <IconButton
                   label="Move up"
                   disabled={bi === 0}
@@ -219,7 +217,7 @@ export function WorkoutBuilder({
               </h3>
               <div className="flex items-center gap-3">
                 <label className="flex items-center gap-2">
-                  <span className="text-xs text-zinc-400">Sets</span>
+                  <span className="text-xs text-ink/60">Sets</span>
                   <NumberSelect
                     min={1}
                     max={10}
@@ -228,7 +226,7 @@ export function WorkoutBuilder({
                     onChange={(v) => patchBlock(bi, { sets: Number(v) })}
                   />
                 </label>
-                <div className="flex gap-1 text-zinc-400">
+                <div className="flex gap-1 text-ink/60">
                   <IconButton
                     label="Move up"
                     disabled={bi === 0}
@@ -269,7 +267,7 @@ export function WorkoutBuilder({
               {block.exercises.map((e, ei) => (
                 <div
                   key={e.key}
-                  className="flex flex-col gap-2 rounded-xl border border-zinc-800 bg-zinc-800 p-3"
+                  className="well flex flex-col gap-2 p-3.5"
                 >
                   <div className="flex items-center gap-2">
                     <input
@@ -307,7 +305,7 @@ export function WorkoutBuilder({
 
                   <div className="grid grid-cols-2 gap-2">
                     <label className="flex flex-col gap-1">
-                      <span className="text-xs text-zinc-400">Type</span>
+                      <span className="text-xs text-ink/60">Type</span>
                       <select
                         className={field}
                         value={e.measurement}
@@ -322,7 +320,7 @@ export function WorkoutBuilder({
                       </select>
                     </label>
                     <label className="flex flex-col gap-1">
-                      <span className="text-xs text-zinc-400">Weight unit</span>
+                      <span className="text-xs text-ink/60">Weight unit</span>
                       <select
                         className={field}
                         value={e.weightUnit}
@@ -337,7 +335,7 @@ export function WorkoutBuilder({
                       </select>
                     </label>
                     <label className="flex flex-col gap-1">
-                      <span className="text-xs text-zinc-400">Target weight ({e.weightUnit === "bricks" ? "bricks" : "kg"})</span>
+                      <span className="text-xs text-ink/60">Target weight ({e.weightUnit === "bricks" ? "bricks" : "kg"})</span>
                       <NumberSelect
                         min={e.weightUnit === "bricks" ? 1 : 0}
                         max={e.weightUnit === "bricks" ? 25 : 300}
@@ -355,7 +353,7 @@ export function WorkoutBuilder({
                     {e.measurement === "reps" ? (
                       <>
                         <label className="flex flex-col gap-1">
-                          <span className="text-xs text-zinc-400">Reps target</span>
+                          <span className="text-xs text-ink/60">Reps target</span>
                           <select
                             className={field}
                             value={e.repScheme ?? "fixed"}
@@ -372,7 +370,7 @@ export function WorkoutBuilder({
                         </label>
                         {e.repScheme === "fixed" && (
                           <label className="flex flex-col gap-1">
-                            <span className="text-xs text-zinc-400">Reps</span>
+                            <span className="text-xs text-ink/60">Reps</span>
                             <NumberSelect
                               min={1}
                               max={50}
@@ -385,7 +383,7 @@ export function WorkoutBuilder({
                         {e.repScheme === "range" && (
                           <div className="grid grid-cols-2 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-xs text-zinc-400">From</span>
+                              <span className="text-xs text-ink/60">From</span>
                               <NumberSelect
                                 min={1}
                                 max={50}
@@ -395,7 +393,7 @@ export function WorkoutBuilder({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-xs text-zinc-400">To</span>
+                              <span className="text-xs text-ink/60">To</span>
                               <NumberSelect
                                 min={1}
                                 max={50}
@@ -409,7 +407,7 @@ export function WorkoutBuilder({
                       </>
                     ) : (
                       <label className="flex flex-col gap-1">
-                        <span className="text-xs text-zinc-400">Duration (seconds)</span>
+                        <span className="text-xs text-ink/60">Duration (seconds)</span>
                         <NumberSelect
                           min={5}
                           max={300}
@@ -421,7 +419,7 @@ export function WorkoutBuilder({
                     )}
 
                     <label className="flex flex-col gap-1">
-                      <span className="text-xs text-zinc-400">Rest override (s)</span>
+                      <span className="text-xs text-ink/60">Rest override (s)</span>
                       <NumberSelect
                         min={0}
                         max={300}
@@ -444,7 +442,7 @@ export function WorkoutBuilder({
             {block.exercises.length < 3 && (
               <button
                 type="button"
-                className="mt-3 text-sm text-lime-400 hover:text-lime-300"
+                className="mt-3 text-sm font-semibold text-ink/60 transition hover:text-ink"
                 onClick={() =>
                   setItems((its) =>
                     its.map((it, i) =>
@@ -465,7 +463,7 @@ export function WorkoutBuilder({
       <div className="flex gap-3">
         <button
           type="button"
-          className="flex-1 rounded-2xl border border-dashed border-zinc-700 py-4 font-medium text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
+          className="btn flex-1 border border-dashed border-ink/25 py-4 text-ink/60 transition hover:border-ink hover:text-ink"
           onClick={() =>
             setItems((its) => [
               ...its,
@@ -477,7 +475,7 @@ export function WorkoutBuilder({
         </button>
         <button
           type="button"
-          className="flex-1 rounded-2xl border border-dashed border-zinc-700 py-4 font-medium text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
+          className="btn flex-1 border border-dashed border-ink/25 py-4 text-ink/60 transition hover:border-ink hover:text-ink"
           onClick={() =>
             setItems((its) => [...its, { kind: "divider", key: nextKey(), name: "" }])
           }
@@ -486,14 +484,14 @@ export function WorkoutBuilder({
         </button>
       </div>
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-alert">{error}</p>}
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-zinc-800 bg-zinc-950/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 border-t border-ink/12 bg-canvas/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
         <button
           type="button"
           disabled={pending}
           onClick={save}
-          className="mx-auto block w-full max-w-md rounded-2xl bg-lime-400 py-3.5 font-bold text-zinc-950 transition hover:bg-lime-300 disabled:opacity-50"
+          className="btn btn-primary mx-auto block w-full max-w-md py-3.5"
         >
           {pending ? "Saving…" : variationId ? "Save changes" : "Create workout"}
         </button>
@@ -520,7 +518,7 @@ function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="rounded-md px-2 py-1 hover:bg-zinc-800 disabled:opacity-30"
+      className="rounded-full px-2 py-1 transition hover:bg-ink/12 disabled:opacity-30"
     >
       {children}
     </button>

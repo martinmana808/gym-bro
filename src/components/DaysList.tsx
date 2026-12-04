@@ -30,7 +30,7 @@ export function DaysList({
         />
       ))}
       <form action={addDay.bind(null, programId)}>
-        <button className="w-full rounded-2xl border border-dashed border-zinc-700 py-4 font-medium text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100">
+        <button className="btn w-full border border-dashed border-ink/25 py-4 text-ink/60 transition hover:border-ink hover:text-ink">
           + Add day
         </button>
       </form>
@@ -53,24 +53,22 @@ function DayRow({
   const lastDone = day.lastDoneLabel;
   return (
     <div
-      className={`rounded-2xl border p-4 ${
-        isLastDone ? "border-lime-400/60 bg-lime-400/[0.04]" : "border-zinc-800 bg-zinc-900/60"
-      }`}
+      className={`card p-5 ${isLastDone ? "ring-1 ring-ink" : ""}`}
     >
       <Link href={dayHref} className="block">
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold tracking-tight">{day.name}</h3>
             {isLastDone && (
-              <span className="rounded-full bg-lime-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-lime-400">
+              <span className="rounded-full bg-ink/12 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink">
                 Last done
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-sm text-zinc-400">
+          <p className="mt-0.5 text-sm text-ink/60">
             {day.exerciseCount} exercise{day.exerciseCount === 1 ? "" : "s"}
             {day.sectionSummary && ` · ${day.sectionSummary}`}
           </p>
-          <p className="mt-0.5 text-xs text-zinc-400">
+          <p className="mt-0.5 text-xs text-ink/60">
             {lastDone ? `Last done ${lastDone}` : "Not done yet"}
           </p>
       </Link>
@@ -78,7 +76,7 @@ function DayRow({
         {day.unfinishedSessionId ? (
           <Link
             href={`/sessions/${day.unfinishedSessionId}`}
-            className="flex-1 rounded-xl bg-amber-400 py-2 text-center font-bold text-zinc-950 transition hover:bg-amber-300"
+            className="btn btn-primary flex-1 py-2.5"
           >
             Resume
           </Link>
@@ -86,7 +84,7 @@ function DayRow({
           <form action={startSession.bind(null, day.id, day.cellVariationId ?? undefined)} className="flex-1">
             <button
               disabled={!day.cellVariationId}
-              className="w-full rounded-xl bg-lime-400 py-2 font-bold text-zinc-950 transition hover:bg-lime-300 disabled:opacity-40"
+              className="btn btn-primary w-full py-2.5"
             >
               Start
             </button>
@@ -94,7 +92,7 @@ function DayRow({
         )}
         <Link
           href={`/workouts/${programId}/days/${day.id}/edit?week=${selectedWeek}`}
-          className="rounded-xl border border-zinc-700 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-600"
+          className="btn btn-ghost px-5 py-2.5 text-sm"
         >
           Edit
         </Link>

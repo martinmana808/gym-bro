@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/auth";
 import { getSessionData } from "@/db/queries";
@@ -9,6 +8,7 @@ import { FinishedSets } from "@/components/FinishedSets";
 import { SessionNote } from "@/components/SessionNote";
 import { formatClock, sessionTotals } from "@/lib/workout";
 import { completionOf, type Completion, type CompletionExercise } from "@/lib/completion";
+import { BackLink } from "@/components/BackLink";
 
 export const dynamic = "force-dynamic";
 
@@ -73,18 +73,12 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 pb-10 pt-6">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 pb-10 pt-6">
+      <BackLink href={`/workouts/${structure.workout.programId}/days/${structure.workout.id}`} />
       <header className="flex items-center gap-3">
-        <Link
-          href={`/workouts/${structure.workout.programId}/days/${structure.workout.id}`}
-          aria-label="Back to workout"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-zinc-800 bg-zinc-900/60 text-lg text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
-        >
-          ←
-        </Link>
         <div className="min-w-0">
-          <h1 className="truncate text-2xl font-bold tracking-tight">{structure.workout.name}</h1>
-          <p className="text-sm text-zinc-400">
+          <h1 className="page-title truncate">{structure.workout.name}</h1>
+          <p className="text-sm text-ink/60">
             {session.startedAt.toLocaleDateString(undefined, {
               weekday: "short",
               month: "short",
@@ -120,7 +114,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       <form action={deleteSession.bind(null, session.id)} className="mt-auto pt-4 text-center">
         <ConfirmSubmit
           message="Delete this session and its logged sets?"
-          className="text-sm text-zinc-500 transition hover:text-red-400"
+          className="text-sm text-ink/60 transition hover:text-alert"
         >
           Delete session
         </ConfirmSubmit>
@@ -150,8 +144,8 @@ function CompletionCard({ completion }: { completion: Completion }) {
       <div className="flex items-baseline justify-between gap-3">
         <p className="section-label">completion</p>
         <p
-          className={`display-num text-4xl font-bold leading-none ${
-            above ? "text-lime-400" : "text-zinc-100"
+          className={`display-num text-[2.5rem] font-extrabold leading-none ${
+            above ? "rounded-full bg-ink px-3 py-1 text-canvas" : "text-ink"
           }`}
         >
           {pct}%
@@ -162,18 +156,18 @@ function CompletionCard({ completion }: { completion: Completion }) {
       <div className="well mt-3 h-2 w-full overflow-hidden p-0">
         <div className="flex h-full w-full">
           <div
-            className="h-full bg-lime-400"
+            className="h-full bg-ink"
             style={{ width: `${Math.min(100, pct)}%` }}
           />
           {above && (
             <div
-              className="h-full bg-lime-400/40"
+              className="h-full bg-ink/35"
               style={{ width: `${Math.min(100, pct - 100)}%` }}
             />
           )}
         </div>
       </div>
-      <p className="mt-2.5 text-sm text-zinc-400">{note}</p>
+      <p className="mt-2.5 text-sm text-ink/60">{note}</p>
     </section>
   );
 }
@@ -181,8 +175,8 @@ function CompletionCard({ completion }: { completion: Completion }) {
 function Tile({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="card p-5">
-      <p className="display-num text-3xl font-bold">{value}</p>
-      <p className="mt-1 text-xs font-medium uppercase tracking-[0.15em] text-zinc-400">{label}</p>
+      <p className="display-num text-3xl font-extrabold">{value}</p>
+      <p className="mt-1 text-xs font-medium uppercase tracking-[0.15em] text-ink/60">{label}</p>
     </div>
   );
 }

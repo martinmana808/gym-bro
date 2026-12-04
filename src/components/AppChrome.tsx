@@ -101,7 +101,7 @@ export function AppChrome() {
             <SessionWidget
               view={activeSessionView(active, now)}
               trailing={
-                <span className="grid size-11 shrink-0 place-items-center text-2xl text-zinc-500">
+                <span className="grid size-11 shrink-0 place-items-center text-2xl text-ink/35">
                   ›
                 </span>
               }
@@ -146,16 +146,15 @@ export function NavBar({
 
   return (
     <nav
-      className={`bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${
-        hasWidget ? "" : "border-t border-zinc-800"
+      className={`bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${
+        hasWidget ? "" : "border-t border-ink/12"
       }`}
-      style={{ boxShadow: hasWidget ? undefined : "0 -1px 16px rgb(0 0 0 / 0.5)" }}
     >
       <div className="mx-auto flex w-full max-w-md" style={{ height: NAV_HEIGHT }}>
         {tabs.map((t) => {
           const activeTab = t.match.test(pathname);
-          const cls = `flex flex-1 flex-col items-center justify-center gap-1 text-[0.65rem] font-medium transition ${
-            activeTab ? "text-lime-400" : "text-zinc-500"
+          const cls = `flex flex-1 flex-col items-center justify-center gap-1 text-[0.65rem] font-semibold tracking-wide transition ${
+            activeTab ? "text-ink" : "text-ink/35"
           }`;
           if (!t.href) {
             return (
