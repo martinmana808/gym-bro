@@ -124,7 +124,7 @@ export function WorkoutBuilder({
   }, []);
 
   return (
-    <div className="flex flex-col gap-5 pb-28">
+    <div className="flex flex-col gap-5">
       <label className="flex flex-col gap-1.5">
         <span className="text-sm text-ink/60">{nameLabel}</span>
         <input
@@ -486,7 +486,7 @@ export function WorkoutBuilder({
 
       {error && <p className="text-sm text-alert">{error}</p>}
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-ink/12 bg-canvas/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+      <div className="sticky bottom-0 -mx-6 mt-1 border-t border-ink/12 bg-canvas px-6 py-4">
         <button
           type="button"
           disabled={pending}

@@ -30,7 +30,7 @@ import {
   hitsTarget,
   sessionElapsedSeconds,
 } from "@/lib/activeSession";
-import { CHROME_SPACE, SESSION_WIDGET_SLOT } from "@/components/AppChrome";
+import { SESSION_WIDGET_SLOT } from "@/components/AppChrome";
 import { PauseButton, SessionWidget, SetsButton } from "@/components/SessionWidget";
 
 export type LogEntry = SetEntry;
@@ -434,10 +434,7 @@ export function SessionRunner({
 
   return (
     <>
-      <div
-        className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-4"
-        style={{ paddingBottom: CHROME_SPACE }}
-      >
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-6 pt-4">
         <div className="flex items-center gap-3 pb-2">
           <Link
             href={`/workouts/${programId}/days/${workoutId}`}
@@ -481,6 +478,37 @@ export function SessionRunner({
         </div>
       {finishing ? (
         <FinishingScreen sync={sync} elapsed={elapsed} onRetry={retry} />
+      ) : showGrid ? (
+        /* A view, not an overlay. As an overlay it had to re-derive the height
+           of the chrome it was covering; here the shell holds it for us. */
+        <div className="flex flex-1 flex-col gap-5 pt-4">
+          <header className="flex items-center justify-between">
+            <h2 className="text-xl font-extrabold tracking-[-0.03em]">All sets</h2>
+            <button
+              onClick={() => setShowGrid(false)}
+              aria-label="Back to the current set"
+              className="grid size-10 place-items-center rounded-full bg-ink/12 text-ink transition active:scale-95"
+            >
+              ✕
+            </button>
+          </header>
+          <SetGrid
+            blocks={blocks}
+            entries={[...logs.values()]}
+            skippedKeys={skipped}
+            activeKey={stepKey}
+            onCellTap={(exerciseId, setNumber) => {
+              const i = setSteps.findIndex(
+                (s) => s.exercise.id === exerciseId && s.setNumber === setNumber,
+              );
+              if (i !== -1) {
+                setSetIndex(i);
+                stopRest();
+              }
+              setShowGrid(false);
+            }}
+          />
+        </div>
       ) : confirming ? (
         <FinishConfirm
           elapsed={elapsed}
@@ -713,42 +741,6 @@ export function SessionRunner({
         <p className="pt-10 text-center text-ink/60">This workout has no exercises yet.</p>
       )}
 
-      {showGrid && (
-        <div className="fixed inset-0 z-30 overflow-y-auto bg-canvas/95 backdrop-blur">
-          {/* Fixed overlays sit outside <body>'s padding, so they carry their own inset. */}
-          <div
-            className="mx-auto flex w-full max-w-md flex-col gap-5 px-6 pt-[max(1.5rem,env(safe-area-inset-top))]"
-            style={{ paddingBottom: CHROME_SPACE }}
-          >
-            <header className="flex items-center justify-between">
-              <h2 className="font-semibold tracking-tight">All sets</h2>
-              <button
-                onClick={() => setShowGrid(false)}
-                aria-label="Close"
-                className="grid size-10 place-items-center rounded-full bg-ink/12 text-ink transition active:scale-95"
-              >
-                ✕
-              </button>
-            </header>
-            <SetGrid
-              blocks={blocks}
-              entries={[...logs.values()]}
-              skippedKeys={skipped}
-              activeKey={stepKey}
-              onCellTap={(exerciseId, setNumber) => {
-                const i = setSteps.findIndex(
-                  (s) => s.exercise.id === exerciseId && s.setNumber === setNumber,
-                );
-                if (i !== -1) {
-                  setSetIndex(i);
-                  stopRest();
-                }
-                setShowGrid(false);
-              }}
-            />
-          </div>
-        </div>
-      )}
       </div>
 
       {/* The same widget every other page shows, so nothing jumps when you

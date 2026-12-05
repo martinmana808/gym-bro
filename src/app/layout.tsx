@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { AppChrome } from "@/components/AppChrome";
+import { AppScroll } from "@/components/AppScroll";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -30,23 +31,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} min-h-[100dvh] antialiased`}
-    >
-      {/* Installed on iOS there is no browser chrome, and viewportFit:"cover"
-          lets us draw under the status bar — so every page needs the top inset
-          or the first row of controls sits beneath the clock. */}
-      <body className="flex min-h-[100dvh] flex-col pt-[env(safe-area-inset-top)] text-ink">
-        {/* Padding alone only moves the *start* of the page — scrolled content
-            still passes under the translucent iOS status bar. This opaque strip
-            sits over that area so the clock and battery stay readable. */}
-        <div
-          aria-hidden
-          className="fixed inset-x-0 top-0 z-[90] h-[env(safe-area-inset-top)] bg-canvas"
-        />
+    <html lang="en" className={`${inter.variable} antialiased`}>
+      {/* An app shell, not a document: the screen is exactly one viewport tall
+          and does not scroll. Only the middle scrolls, so nothing can ever pass
+          under the status bar above it or the chrome below it.
+
+          viewportFit:"cover" lets us draw into the status bar area, so the
+          top inset is padding here rather than a strip drawn over the page. */}
+      <body className="flex h-[100dvh] flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-ink">
         <ServiceWorkerRegistrar />
-        {children}
+        <AppScroll>{children}</AppScroll>
         <AppChrome />
       </body>
     </html>

@@ -3,9 +3,6 @@
 import type { ReactNode } from "react";
 import type { ActiveSessionView } from "@/lib/activeSession";
 
-/** Height the widget occupies, reserved at the bottom of every page. */
-export const WIDGET_SPACE = "6.5rem";
-
 /**
  * The widget used to colour-code its four states — lime working, sky resting,
  * amber done. With one ink there is no colour to code with, and it turns out
@@ -33,7 +30,7 @@ export function SessionWidget({
   // Sits flush on the tab bar: a panel of ink over the volt page, rounded on
   // top only. The fill is what separates it — no border, no shadow.
   return (
-    <div className="mx-auto w-full max-w-md rounded-t-[1.25rem] bg-ink/6 px-5 pb-3 pt-3 backdrop-blur">
+    <div className="mx-auto w-full max-w-md rounded-t-[1.25rem] bg-ink/6 px-5 pb-3 pt-3">
       {/* How much of the workout is logged. */}
       <div className="h-1 w-full overflow-hidden rounded-full bg-ink/12">
         <div

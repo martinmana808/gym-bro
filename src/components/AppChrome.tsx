@@ -10,15 +10,14 @@ import { startFlusher } from "@/lib/outboxStore";
 type Active = ActiveSessionInput & { sessionId: string };
 
 /** Height of the tab bar itself, before the home-indicator inset. */
-export const NAV_HEIGHT = "3.75rem";
+export const NAV_HEIGHT = "3.25rem";
 /**
- * Clearance a page needs under it. The tab bar is NAV_HEIGHT plus the home
- * indicator, and the widget adds its own height on top — these have to be at
- * least that or the last row of a scrolled page hides behind the chrome.
+ * Clearance under the labels for the home indicator. The full inset iOS
+ * reports (34px on a modern iPhone) is far more room than the indicator
+ * needs and leaves the tab bar stranded above a band of empty colour, so
+ * this takes most of it back while keeping the bar clear of the gesture.
  */
-export const NAV_SPACE = `calc(${NAV_HEIGHT} + env(safe-area-inset-bottom) + 1rem)`;
-export const WIDGET_HEIGHT = "5.75rem";
-export const CHROME_SPACE = `calc(${NAV_HEIGHT} + ${WIDGET_HEIGHT} + env(safe-area-inset-bottom) + 1rem)`;
+export const NAV_BOTTOM = "max(0.25rem, calc(env(safe-area-inset-bottom) - 1.25rem))";
 
 /**
  * Where the session page hangs its own live widget. It portals into here
@@ -32,8 +31,9 @@ export const SESSION_WIDGET_SLOT = "session-widget-slot";
 
 /**
  * The app's bottom chrome: the tab bar, with the session widget riding on top
- * of it like a music app's mini player. Fixed and full width — it belongs to
- * the device, not to any one page.
+ * of it like a music app's mini player. It is the last row of the shell, not
+ * a layer over the page: it takes real space, so a page ends where it begins
+ * and can never scroll behind it.
  *
  * It fetches the active session itself; App Router keeps the root layout
  * mounted across navigations, so props from there would never notice a session
@@ -85,39 +85,36 @@ export function AppChrome() {
   if (hidden) return null;
 
   return (
-    <>
-      {/* Keeps page content clear of the fixed chrome — only as tall as the
-          chrome actually is, so an idle app isn't padded for a widget. */}
-      <div aria-hidden style={{ height: active && !onSession ? CHROME_SPACE : NAV_SPACE }} />
-      <div className="fixed inset-x-0 bottom-0 z-40">
-        {/* On the session page the runner renders its own copy, with the
-            pause/stop controls and live state. */}
-        {active && !onSession && (
-          <Link
-            href={`/sessions/${active.sessionId}`}
-            aria-label="Return to your session"
-            className="block active:opacity-90"
-          >
-            <SessionWidget
-              view={activeSessionView(active, now)}
-              trailing={
-                <span className="grid size-11 shrink-0 place-items-center text-2xl text-ink/35">
-                  ›
-                </span>
-              }
-            />
-          </Link>
-        )}
-        {/* Filled by the session page's own widget, which has live state the
-            polled copy above can't know about (rest countdown, pause). */}
-        <div id={SESSION_WIDGET_SLOT} />
-        <NavBar
-          hasSession={Boolean(active)}
-          sessionId={active?.sessionId ?? null}
-          hasWidget={Boolean(active)}
-        />
-      </div>
-    </>
+    // Above the session's own full-screen overlays, which are allowed to cover
+    // the page but not the controls that close them.
+    <div className="relative z-40 shrink-0">
+      {/* On the session page the runner renders its own copy, with the
+          pause/stop controls and live state. */}
+      {active && !onSession && (
+        <Link
+          href={`/sessions/${active.sessionId}`}
+          aria-label="Return to your session"
+          className="block active:opacity-90"
+        >
+          <SessionWidget
+            view={activeSessionView(active, now)}
+            trailing={
+              <span className="grid size-11 shrink-0 place-items-center text-2xl text-ink/35">
+                ›
+              </span>
+            }
+          />
+        </Link>
+      )}
+      {/* Filled by the session page's own widget, which has live state the
+          polled copy above can't know about (rest countdown, pause). */}
+      <div id={SESSION_WIDGET_SLOT} />
+      <NavBar
+        hasSession={Boolean(active)}
+        sessionId={active?.sessionId ?? null}
+        hasWidget={Boolean(active)}
+      />
+    </div>
   );
 }
 
@@ -146,9 +143,8 @@ export function NavBar({
 
   return (
     <nav
-      className={`bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${
-        hasWidget ? "" : "border-t border-ink/12"
-      }`}
+      className={`bg-canvas ${hasWidget ? "" : "border-t border-ink/12"}`}
+      style={{ paddingBottom: NAV_BOTTOM }}
     >
       <div className="mx-auto flex w-full max-w-md" style={{ height: NAV_HEIGHT }}>
         {tabs.map((t) => {
