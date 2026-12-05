@@ -20,6 +20,20 @@
  *   node scripts/lifedata.mjs                    # yesterday + the 7 days before it
  *   node scripts/lifedata.mjs --days 30          # the first run's backfill
  *   node scripts/lifedata.mjs --where            # print the folder this Mac resolves to
+ *   node scripts/lifedata.mjs --live             # what launchd runs every minute (below)
+ *   node scripts/lifedata.mjs --live --dry-run   # check now, print, write nothing
+ *
+ * `--live` writes a session's block as soon as he taps Finish, instead of the
+ * next morning. launchd runs it every minute; most runs only read a small
+ * state file and stop, because asking the database every minute would keep
+ * it awake all day. It asks every half hour; once it sees a session under way
+ * it asks every minute until that session is finished, and appends the day's
+ * block then. A second session the same day appends a fresh block for the
+ * date with both sessions in it, each with its own times, so the first is
+ * never lost and the day's summary line totals the two. Once a day, after
+ * 04:05, the same run does the old nightly job: the 8 closed days re-checked.
+ * A phone with no signal keeps the finish in its outbox until it uploads; a
+ * Mac with no connection just tries again a few minutes later.
  *
  * The connection string lives in `.env.lifedata` as LIFEDATA_DATABASE_URL —
  * deliberately NOT named DATABASE_URL in a file Next.js reads, because
@@ -38,6 +52,18 @@ export const FOLDER_NAME = "Life data";
 /** Martin's day runs 04:00 to 03:59, so a 01:00 workout belongs to the day before. */
 export const DAY_STARTS_AT_HOUR = 4;
 
+/** `--live`: how often to ask the database while nothing is going on. */
+export const IDLE_EVERY_MS = 30 * 60_000;
+/** `--live`: while a session is under way — every launchd tick (one a minute). */
+export const WATCH_EVERY_MS = 50_000;
+/** A session with nothing logged for this long is not being watched any more. */
+export const WATCH_FOR_MS = 3 * 3600_000;
+/** After a failed check (no connection, Drive not there), try again this soon. */
+export const RETRY_EVERY_MS = 5 * 60_000;
+/** The nightly re-check waits until 04:05, like the job it replaces. */
+export const NIGHTLY_AFTER_MS = 5 * 60_000;
+/** Closed days the nightly re-check covers: yesterday and the 7 before it. */
+export const NIGHTLY_DAYS = 8;
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -410,6 +436,116 @@ export function appendBlocks(file, blocks) {
   return blocks.length;
 }
 
+// ---------------------------------------------------------------- as he finishes
+
+/**
+ * The block for each date, or nothing. The day still being lived (`openDate`)
+ * shows only the sessions he has finished: one under way would otherwise be
+ * written half done every time a set came in. A closed day keeps the old rule
+ * and shows an unfinished session too, as `status: unfinished`, so the
+ * nightly re-check and a check during the day always agree on a closed day
+ * and never take turns appending.
+ */
+export function candidatesFor(dates, byDate, openDate) {
+  return dates
+    .map((date) => {
+      const all = byDate.get(date) ?? [];
+      const sessions = date === openDate ? all.filter((s) => s.finished) : all;
+      const text = blockFor(date, sessions);
+      return text ? { date, text } : null;
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Whether this tick asks the database at all, and whether it also does the
+ * nightly re-check. `state` is what the last check left behind.
+ */
+export function due(state, now) {
+  const t = now.getTime();
+  const today = lifeDate(now);
+  const [closed] = recentDays(now, 1);
+  // After a failure, nothing is retried before `retryAt`: no connection
+  // would otherwise mean a failed attempt every minute.
+  const waiting = state.retryAt > t;
+  const nightly =
+    !waiting && state.nightlyFor !== closed && t >= dayStart(today).getTime() + NIGHTLY_AFTER_MS;
+  const live = !waiting && !(state.nextCheckAt > t);
+  return { live, nightly, today, closed };
+}
+
+/**
+ * When to ask again. `openActivity` is the last sign of life (start or last
+ * set) of a session not finished yet. Recent → he is training: every tick, so
+ * the block lands a minute after Finish. Old or none → every half hour.
+ */
+export function planNext(now, openActivity) {
+  const t = now.getTime();
+  const watching = openActivity != null && t - openActivity < WATCH_FOR_MS;
+  return t + (watching ? WATCH_EVERY_MS : IDLE_EVERY_MS);
+}
+
+export function readState(file) {
+  try {
+    const s = JSON.parse(fs.readFileSync(file, "utf8"));
+    return s && typeof s === "object" ? s : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeState(file, state) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(state) + "\n");
+  fs.renameSync(tmp, file);
+}
+
+export const defaultStatePath = (home = os.homedir()) =>
+  path.join(home, "Library", "Application Support", "gym-bro", "lifedata.json");
+
+/**
+ * One `--live` tick. `read(dates)` returns `{ byDate, openActivity }`; it is
+ * only called when a check is due. Returns what it appended (an empty list
+ * when there was nothing new) or `null` when it was not time to look.
+ *
+ * Nothing in the folder or the state changes on a dry run, and a dry run
+ * always looks. A failed read leaves the file alone and tries again in a few
+ * minutes; the error goes up to the caller to be logged.
+ */
+export async function runLive({ now = new Date(), dir, why, statePath, read, dryRun = false }) {
+  const state = readState(statePath);
+  const { live, nightly, today, closed } = due(state, now);
+  if (!dryRun && !live && !nightly) return null;
+
+  const dates = nightly
+    ? [...recentDays(now, NIGHTLY_DAYS), today]
+    : [closed, today];
+
+  let data;
+  try {
+    if (!dir) throw new Error(why ?? "no Life data folder");
+    data = await read(dates);
+  } catch (e) {
+    if (!dryRun) {
+      writeState(statePath, { ...state, retryAt: now.getTime() + RETRY_EVERY_MS });
+    }
+    throw e;
+  }
+
+  const file = path.join(dir, FILE_NAME);
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const pending = blocksToAppend(existing, candidatesFor(dates, data.byDate, today));
+  if (dryRun) return pending;
+
+  appendBlocks(file, pending);
+  writeState(statePath, {
+    nextCheckAt: planNext(now, data.openActivity),
+    nightlyFor: nightly ? closed : state.nightlyFor,
+  });
+  return pending;
+}
+
 // ---------------------------------------------------------------- the data
 
 function loadUrl(env = process.env) {
@@ -472,7 +608,16 @@ async function readDays(sql, dates) {
          and s.started_at >= ${from}
          and s.started_at < ${to}
        order by s.started_at`;
-    if (!rows.length) return { user, byDate: new Map() };
+    if (!rows.length) return { user, byDate: new Map(), openActivity: null };
+
+    // The last sign of life of a session not finished yet — its start or its
+    // latest set — so `--live` knows he is training and keeps watching.
+    let openActivity = null;
+    for (const r of rows) {
+      if (r.finished_at != null) continue;
+      const seen = Math.max(r.started_at.getTime(), r.last_log_at?.getTime() ?? 0);
+      openActivity = Math.max(openActivity ?? 0, seen);
+    }
 
     const perExercise = await sql`
       select s.id as session_id, e.id as exercise_id, e.name, e.sets, e.weight_unit,
@@ -557,7 +702,7 @@ async function readDays(sql, dates) {
       if (!byDate.has(date)) byDate.set(date, []);
       byDate.get(date).push(session);
     }
-    return { user, byDate };
+    return { user, byDate, openActivity };
   });
 }
 
@@ -577,6 +722,7 @@ async function main(argv) {
     console.log(dir ?? `(unresolved) ${why}`);
     return dir ? 0 : 1;
   }
+  if (argv.includes("--live")) return live({ dir, why, dryRun });
   if (!dir) {
     console.error(`[lifedata] ${why} — nothing written`);
     return 1;
@@ -622,6 +768,50 @@ async function main(argv) {
   appendBlocks(file, pending);
   console.log(`[lifedata] ${span}: appended ${pending.length} block(s) to ${file}`);
   for (const b of pending) console.log(b.text);
+  return 0;
+}
+
+/**
+ * `--live`, as launchd runs it every minute. Silent when it is not time to
+ * look or there is nothing new, so the log only holds what was written and
+ * what went wrong.
+ */
+async function live({ dir, why, dryRun }) {
+  const stamp = () => {
+    const p = parts(new Date());
+    return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}`;
+  };
+  const statePath = (process.env.LIFEDATA_STATE ?? "").trim() || defaultStatePath();
+  const read = async (dates) => {
+    const url = loadUrl();
+    if (!url) throw new Error("no LIFEDATA_DATABASE_URL (env or .env.lifedata)");
+    const { default: postgres } = await import("postgres");
+    const sql = postgres(url, { max: 1, prepare: false, idle_timeout: 5, connect_timeout: 20 });
+    try {
+      return await readDays(sql, dates);
+    } finally {
+      await sql.end({ timeout: 5 });
+    }
+  };
+
+  let appended;
+  try {
+    appended = await runLive({ dir, why, statePath, read, dryRun });
+  } catch (e) {
+    // A refused connection is an AggregateError with no message of its own.
+    const reason = e?.message || e?.errors?.[0]?.message || e?.code || String(e);
+    console.error(`[lifedata] ${stamp()} live: ${reason} — nothing written, trying again in a few minutes`);
+    return 1;
+  }
+  if (dryRun) {
+    console.log(`[lifedata] live: would append ${appended.length} block(s) to ${path.join(dir, FILE_NAME)}`);
+    for (const b of appended) console.log(b.text);
+    return 0;
+  }
+  if (appended?.length) {
+    console.log(`[lifedata] ${stamp()} live: appended ${appended.length} block(s) to ${path.join(dir, FILE_NAME)}`);
+    for (const b of appended) console.log(b.text.split("\n")[0]);
+  }
   return 0;
 }
 

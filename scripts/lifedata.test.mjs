@@ -23,6 +23,15 @@ import {
   recentDays,
   sessionFields,
   skipLines,
+  candidatesFor,
+  due,
+  planNext,
+  readState,
+  runLive,
+  IDLE_EVERY_MS,
+  NIGHTLY_DAYS,
+  RETRY_EVERY_MS,
+  WATCH_EVERY_MS,
 } from "./lifedata.mjs";
 
 // Buenos Aires is UTC-3, so 23:00Z is 20:00 the same evening.
@@ -583,5 +592,229 @@ describe("appending", () => {
     const file = path.join(tmp(), "Gym-bro.md");
     expect(appendBlocks(file, [])).toBe(0);
     expect(fs.existsSync(file)).toBe(false);
+  });
+});
+
+describe("writing as he finishes (--live)", () => {
+  const DATE = "2026-11-12";
+  const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "lifedata-live-"));
+
+  // 08:00–08:30 and 20:00–20:40 in Buenos Aires.
+  const morning = session({
+    day: "Day 1",
+    startedAt: at("2026-11-12T11:00:00Z"),
+    endedAt: at("2026-11-12T11:30:00Z"),
+    logged: 2,
+    planned: 2,
+    reps: 20,
+    volume: 800,
+    exercises: [ex("Press plano", 2, 2, { sets_: [set(1), set(2)] })],
+  });
+  const evening = session({
+    day: "Day 3",
+    startedAt: at("2026-11-12T23:00:00Z"),
+    endedAt: at("2026-11-12T23:40:00Z"),
+    logged: 2,
+    planned: 2,
+    reps: 20,
+    volume: 400,
+    exercises: [ex("Vuelos laterales", 2, 2, { sets_: [set(1), set(2)] })],
+  });
+  const underWay = { ...evening, finished: false, endedAt: at("2026-11-12T23:20:00Z") };
+
+  /** A fake Life data folder, a fake state file, and a database that says what it's told. */
+  function harness() {
+    const dir = tmp();
+    const statePath = path.join(tmp(), "gym-bro", "lifedata.json");
+    const file = path.join(dir, "Gym-bro.md");
+    const calls = [];
+    let answer = { byDate: new Map(), openActivity: null };
+    let failure = null;
+    const read = async (dates) => {
+      calls.push(dates);
+      if (failure) throw failure;
+      return answer;
+    };
+    return {
+      dir,
+      file,
+      statePath,
+      calls,
+      text: () => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null),
+      state: () => readState(statePath),
+      answer: (byDate, openActivity = null) => {
+        answer = { byDate: new Map(Object.entries(byDate)), openActivity };
+      },
+      fail: (e) => {
+        failure = e;
+      },
+      run: (now, extra = {}) => runLive({ now, dir, statePath, read, ...extra }),
+    };
+  }
+
+  it("writes the session's block the minute he taps Finish, not the next morning", async () => {
+    const h = harness();
+    h.answer({ [DATE]: [morning] });
+    const appended = await h.run(at("2026-11-12T11:31:00Z")); // 08:31, same day
+    expect(appended).toHaveLength(1);
+    expect(h.text()).toBe(`# Gym-bro\n\n${blockFor(DATE, [morning])}\n`);
+  });
+
+  it("leaves a session he is still doing out of the file", async () => {
+    const h = harness();
+    h.answer({ [DATE]: [underWay] }, at("2026-11-12T23:20:00Z").getTime());
+    expect(await h.run(at("2026-11-12T23:21:00Z"))).toEqual([]);
+    expect(h.text()).toBeNull();
+  });
+
+  it("adds a second session the same day as a second block, with its own times, and keeps the first", async () => {
+    const h = harness();
+    h.answer({ [DATE]: [morning] });
+    await h.run(at("2026-11-12T11:31:00Z"));
+    const first = blockFor(DATE, [morning]);
+
+    // The evening session is under way: nothing changes in the file.
+    h.answer({ [DATE]: [morning, underWay] }, at("2026-11-12T23:20:00Z").getTime());
+    expect(await h.run(at("2026-11-12T23:21:00Z"))).toEqual([]);
+
+    // He taps Finish.
+    h.answer({ [DATE]: [morning, evening] });
+    expect(await h.run(at("2026-11-12T23:41:00Z"))).toHaveLength(1);
+
+    const text = h.text();
+    expect(text.startsWith(`# Gym-bro\n\n${first}\n`)).toBe(true); // never overwritten
+    const blocks = parseBlocks(text);
+    expect(blocks.map((b) => b.date)).toEqual([DATE, DATE]);
+    expect(blocks[0].text).toBe(first);
+
+    // The day's summary line now totals both; each session keeps its own times.
+    const last = lastBlockFor(text, DATE).split("\n");
+    expect(last[0]).toMatch(/^2026-11-12 · sessions: 2 · .* · at: 08:00 · duration: 70min · .* · sets: 4\/4 /);
+    expect(last.filter((l) => l.startsWith("  - session "))).toEqual([
+      expect.stringMatching(/^  - session 1 · .* · at: 08:00 · .* · ended: 08:30$/),
+      expect.stringMatching(/^  - session 2 · .* · at: 20:00 · .* · ended: 20:40$/),
+    ]);
+    expect(lastBlockFor(text, DATE)).toBe(blockFor(DATE, [morning, evening]));
+  });
+
+  it("writes nothing twice", async () => {
+    const h = harness();
+    h.answer({ [DATE]: [morning] });
+    await h.run(at("2026-11-12T11:31:00Z"));
+    const before = h.text();
+    const later = new Date(at("2026-11-12T11:31:00Z").getTime() + IDLE_EVERY_MS);
+    expect(await h.run(later)).toEqual([]);
+    expect(h.text()).toBe(before);
+  });
+
+  it("puts a workout that ends after midnight on the day it started", async () => {
+    const h = harness();
+    const late = session({
+      startedAt: at("2026-11-13T02:30:00Z"), // 23:30 on the 12th
+      endedAt: at("2026-11-13T04:10:00Z"), // 01:10 on the 13th
+    });
+    h.answer({ [DATE]: [late] });
+    const [block] = await h.run(at("2026-11-13T04:11:00Z"));
+    expect(block.date).toBe(DATE);
+    expect(h.calls[0]).toContain(DATE); // 01:11 is still the 12th's day
+  });
+
+  it("asks every minute while he trains and every half hour otherwise", () => {
+    const now = at("2026-11-12T23:21:00Z");
+    const t = now.getTime();
+    expect(planNext(now, null)).toBe(t + IDLE_EVERY_MS);
+    expect(planNext(now, t - 10 * 60_000)).toBe(t + WATCH_EVERY_MS);
+    // Nothing logged for four hours: an abandoned session, not a workout.
+    expect(planNext(now, t - 4 * 3600_000)).toBe(t + IDLE_EVERY_MS);
+    expect(WATCH_EVERY_MS).toBeLessThan(60_000); // so the next one-minute tick looks
+  });
+
+  it("keeps looking every minute until the session is finished", async () => {
+    const h = harness();
+    const t0 = at("2026-11-12T23:21:00Z").getTime();
+    h.answer({ [DATE]: [underWay] }, t0 - 60_000);
+    await h.run(new Date(t0));
+    await h.run(new Date(t0 + 60_000));
+    expect(h.calls).toHaveLength(2);
+  });
+
+  it("does not touch the database between checks when nothing is going on", async () => {
+    const h = harness();
+    h.answer({ [DATE]: [morning] });
+    const t0 = at("2026-11-12T15:00:00Z").getTime();
+    await h.run(new Date(t0));
+    expect(await h.run(new Date(t0 + 60_000))).toBeNull();
+    expect(await h.run(new Date(t0 + IDLE_EVERY_MS - 60_000))).toBeNull();
+    expect(h.calls).toHaveLength(1);
+    await h.run(new Date(t0 + IDLE_EVERY_MS));
+    expect(h.calls).toHaveLength(2);
+  });
+
+  it("writes nothing and tries again in a few minutes when the database can't be reached", async () => {
+    const h = harness();
+    h.fail(new Error("getaddrinfo ENOTFOUND"));
+    const t0 = at("2026-11-12T23:41:00Z").getTime();
+    await expect(h.run(new Date(t0))).rejects.toThrow("ENOTFOUND");
+    expect(h.text()).toBeNull();
+    expect(h.state().retryAt).toBe(t0 + RETRY_EVERY_MS);
+
+    expect(await h.run(new Date(t0 + 60_000))).toBeNull(); // not hammering it
+    expect(h.calls).toHaveLength(1);
+
+    // Back online: the finish that waited is written.
+    h.fail(null);
+    h.answer({ [DATE]: [evening] });
+    expect(await h.run(new Date(t0 + RETRY_EVERY_MS))).toHaveLength(1);
+    expect(h.state().retryAt).toBeUndefined();
+  });
+
+  it("writes nothing and tries again when the Life data folder isn't there", async () => {
+    const h = harness();
+    const t0 = at("2026-11-12T23:41:00Z").getTime();
+    await expect(
+      runLive({ now: new Date(t0), dir: null, why: "no Drive", statePath: h.statePath, read: async () => ({}) }),
+    ).rejects.toThrow("no Drive");
+    expect(h.state().retryAt).toBe(t0 + RETRY_EVERY_MS);
+  });
+
+  it("still re-checks the closed week once a day, after 04:05", async () => {
+    // 04:03 on the 13th: the 12th has closed, but the nightly check waits.
+    expect(due({}, at("2026-11-13T07:03:00Z"))).toMatchObject({ nightly: false, closed: DATE });
+    expect(due({}, at("2026-11-13T07:06:00Z"))).toMatchObject({ nightly: true, closed: DATE });
+    expect(due({ nightlyFor: DATE }, at("2026-11-13T07:06:00Z")).nightly).toBe(false);
+
+    const h = harness();
+    await h.run(at("2026-11-13T07:06:00Z"));
+    expect(h.calls[0]).toHaveLength(NIGHTLY_DAYS + 1); // 8 closed days, and today
+    expect(h.calls[0].slice(-2)).toEqual([DATE, "2026-11-13"]);
+    expect(h.state().nightlyFor).toBe(DATE);
+
+    await h.run(at("2026-11-13T07:40:00Z"));
+    expect(h.calls[1]).toEqual([DATE, "2026-11-13"]); // just yesterday and today
+  });
+
+  it("keeps an unfinished session on a closed day, so day and night checks agree", async () => {
+    const abandoned = { ...underWay, startedAt: at("2026-11-11T23:00:00Z"), endedAt: at("2026-11-11T23:20:00Z") };
+    const byDate = new Map([["2026-11-11", [abandoned]], [DATE, [underWay]]]);
+    const blocks = candidatesFor(["2026-11-11", DATE], byDate, DATE);
+    expect(blocks.map((b) => b.date)).toEqual(["2026-11-11"]);
+    expect(blocks[0].text).toContain("status: unfinished");
+
+    // Written by the nightly check; the next check during the day adds nothing.
+    const h = harness();
+    h.answer({ "2026-11-11": [abandoned] });
+    await h.run(at("2026-11-12T07:06:00Z"));
+    expect(h.text()).toContain("status: unfinished");
+    expect(await h.run(at("2026-11-12T08:00:00Z"))).toEqual([]);
+  });
+
+  it("looks on a dry run even when it is not time, and changes nothing", async () => {
+    const h = harness();
+    h.answer({ [DATE]: [morning] });
+    const t0 = at("2026-11-12T11:31:00Z");
+    expect(await h.run(t0, { dryRun: true })).toHaveLength(1);
+    expect(await h.run(t0, { dryRun: true })).toHaveLength(1);
+    expect(h.text()).toBeNull();
+    expect(fs.existsSync(h.statePath)).toBe(false);
   });
 });

@@ -1,6 +1,9 @@
 #!/bin/bash
-# What launchd runs at 04:05: yesterday's block into "Life data/Gym-bro.md",
-# plus a re-check of the 7 days before it in case data arrived late.
+# What launchd runs. With no arguments (the old 04:05 job): yesterday's block
+# into "Life data/Gym-bro.md", plus a re-check of the 7 days before it in case
+# data arrived late. With --live (every minute, see
+# com.martinmana.gym-bro.lifedata.plist): a session's block as soon as he
+# finishes it, and the same nightly re-check once a day after 04:05.
 #
 # launchd gives a job almost no environment, so neither `node` nor the repo's
 # directory can be assumed — both are worked out here.
@@ -23,5 +26,9 @@ if [ -z "$NODE" ]; then
   exit 1
 fi
 
-echo "[lifedata] $(date '+%Y-%m-%d %H:%M:%S') run"
+# --live runs every minute and says something only when it writes or fails.
+case " $* " in
+  *" --live "*) ;;
+  *) echo "[lifedata] $(date '+%Y-%m-%d %H:%M:%S') run" ;;
+esac
 exec "$NODE" "$REPO/scripts/lifedata.mjs" "$@"
