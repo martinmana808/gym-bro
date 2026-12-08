@@ -39,6 +39,14 @@
   --fill-strong: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
+/* No pinch zoom, no double-tap zoom. `pan-x pan-y` keeps both scroll
+   directions — the day table scrolls sideways — and drops the two zoom
+   gestures. A control that handles its own drag, like a slider, still gets
+   the touch: touch-action governs the browser's gestures, not the element's. */
+html {
+  touch-action: pan-x pan-y;
+}
+
 body {
   background-color: var(--bg);
   color: var(--ink);
