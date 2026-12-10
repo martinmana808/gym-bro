@@ -41,9 +41,15 @@ export default function RootLayout({
           and does not scroll. Only the middle scrolls, so nothing can ever pass
           under the status bar above it or the chrome below it.
 
+          `fixed inset-0` rather than `h-[100dvh]`: on iOS a home-screen app
+          reports a dvh shorter than the screen it is actually given, which left
+          the tab bar floating a finger's width above the bottom edge with the
+          page colour showing under it. `inset-0` is measured against the real
+          viewport, so there is nothing to under-report.
+
           viewportFit:"cover" lets us draw into the status bar area, so the
           top inset is padding here rather than a strip drawn over the page. */}
-      <body className="flex h-[100dvh] flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-ink">
+      <body className="fixed inset-0 flex flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-ink">
         <ServiceWorkerRegistrar />
         <NoPinchZoom />
         <AppScroll>{children}</AppScroll>

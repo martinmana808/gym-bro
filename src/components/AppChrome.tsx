@@ -12,12 +12,16 @@ type Active = ActiveSessionInput & { sessionId: string };
 /** Height of the tab bar itself, before the home-indicator inset. */
 export const NAV_HEIGHT = "3.25rem";
 /**
- * Clearance under the labels for the home indicator. The full inset iOS
- * reports (34px on a modern iPhone) is far more room than the indicator
- * needs and leaves the tab bar stranded above a band of empty colour, so
- * this takes most of it back while keeping the bar clear of the gesture.
+ * Clearance under the labels for the home indicator.
+ *
+ * Clamped rather than derived: iOS asks for 34px there, which is more room
+ * than the indicator needs and reads as a band of dead colour under the tab
+ * bar. Subtracting a fixed amount from the inset was the first attempt and it
+ * still trusted the number — this one caps it instead, so whatever any device
+ * reports, the gap stays between 6 and 12px. The floor keeps the labels off
+ * the edge on a phone that reports no inset at all.
  */
-export const NAV_BOTTOM = "max(0.25rem, calc(env(safe-area-inset-bottom) - 1.25rem))";
+export const NAV_BOTTOM = "clamp(0.375rem, env(safe-area-inset-bottom), 0.75rem)";
 
 /**
  * Where the session page hangs its own live widget. It portals into here
