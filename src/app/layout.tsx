@@ -49,7 +49,7 @@ export default function RootLayout({
 
           viewportFit:"cover" lets us draw into the status bar area, so the
           top inset is padding here rather than a strip drawn over the page. */}
-      <body className="fixed inset-0 flex flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-ink">
+      <body className="fixed inset-0 flex flex-col overflow-hidden pt-[max(0.5rem,env(safe-area-inset-top))] text-ink">
         <ServiceWorkerRegistrar />
         <NoPinchZoom />
         <AppScroll>{children}</AppScroll>
