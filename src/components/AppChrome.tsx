@@ -9,24 +9,20 @@ import { startFlusher } from "@/lib/outboxStore";
 
 type Active = ActiveSessionInput & { sessionId: string };
 
-/** Height of the tab bar itself, before the home-indicator inset. */
-export const NAV_HEIGHT = "3.25rem";
 /**
- * Clearance under the labels for the home indicator.
+ * Clearance under the labels for the home indicator: the inset, whole.
  *
- * Clamped rather than derived: iOS asks for 34px there, which is more room
- * than the indicator needs and reads as a band of dead colour under the tab
- * bar. Subtracting a fixed amount from the inset was the first attempt and it
- * still trusted the number — this one caps it instead, so whatever any device
- * reports, the gap stays between 6 and 12px. The floor keeps the labels off
- * the edge on a phone that reports no inset at all.
+ * This bar is matched to the Meds app's, which is the one that reads right on
+ * the phone — 70px of content (py-3, a 26px icon, gap-1, a 12px label) over
+ * the full inset. Two attempts at trimming that inset are what made this one
+ * look wrong, so it isn't trimmed: no clamp, no subtraction, no cleverness.
  */
-export const NAV_BOTTOM = "clamp(0.375rem, env(safe-area-inset-bottom), 0.75rem)";
+export const NAV_BOTTOM = "env(safe-area-inset-bottom)";
 
 /**
  * Where the session page hangs its own live widget. It portals into here
  * rather than positioning a second fixed element above the tab bar: two fixed
- * boxes each doing their own `bottom: NAV_HEIGHT + inset` arithmetic only stay
+ * boxes each doing their own `bottom: bar height + inset` arithmetic only stay
  * flush while every constant agrees with the nav's real height, and the moment
  * one drifts the widget slides underneath. As a sibling in this container it
  * is simply stacked above the bar, and cannot overlap it at all.
@@ -150,10 +146,10 @@ export function NavBar({
       className={`bg-canvas ${hasWidget ? "" : "border-t border-ink/12"}`}
       style={{ paddingBottom: NAV_BOTTOM }}
     >
-      <div className="mx-auto flex w-full max-w-md" style={{ height: NAV_HEIGHT }}>
+      <div className="mx-auto flex w-full max-w-md">
         {tabs.map((t) => {
           const activeTab = t.match.test(pathname);
-          const cls = `flex flex-1 flex-col items-center justify-center gap-1 text-[0.65rem] font-semibold tracking-wide transition ${
+          const cls = `flex flex-1 flex-col items-center gap-1 px-1 py-3 text-xs font-semibold transition ${
             activeTab ? "text-ink" : "text-ink/35"
           }`;
           if (!t.href) {
@@ -176,26 +172,37 @@ export function NavBar({
   );
 }
 
-const ICON = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", "aria-hidden": true } as const;
+/** Matched to the Meds tab bar: 26px, 2px strokes, round caps and joins. */
+const ICON = {
+  width: 26,
+  height: 26,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
 
 const DumbbellIcon = () => (
-  <svg {...ICON} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+  <svg {...ICON}>
     <path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10" />
   </svg>
 );
 const ClockIcon = () => (
-  <svg {...ICON} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+  <svg {...ICON}>
     <circle cx="12" cy="12" r="8.5" />
     <path d="M12 7.5V12l3 2" />
   </svg>
 );
 const PlayIcon = () => (
-  <svg {...ICON} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round">
+  <svg {...ICON}>
     <path d="M9 6.5v11l8.5-5.5L9 6.5Z" />
   </svg>
 );
 const GearIcon = () => (
-  <svg {...ICON} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+  <svg {...ICON}>
     <circle cx="12" cy="12" r="3" />
     <path d="M12 3.5v2M12 18.5v2M4.9 7.8l1.7 1M17.4 15.2l1.7 1M4.9 16.2l1.7-1M17.4 8.8l1.7-1" />
   </svg>
