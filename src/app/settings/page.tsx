@@ -2,6 +2,7 @@ import Link from "next/link";
 import { auth, signOut } from "@/auth";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { AlarmSettings } from "@/components/AlarmSettings";
+import { BuildInfo } from "@/components/BuildInfo";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +106,8 @@ export default async function SettingsPage() {
           </div>
         </dl>
       </section>
+
+      <BuildInfo />
     </main>
   );
 }

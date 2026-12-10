@@ -1,5 +1,23 @@
+import { execSync } from "node:child_process";
 import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
+
+// Which build is on the phone. A home-screen PWA has no address bar and no
+// pull-to-refresh, so "I deployed it" and "you are looking at it" are two
+// different facts, and we had no way to tell them apart.
+const buildId =
+  process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ??
+  (() => {
+    try {
+      return execSync("git rev-parse --short HEAD", {
+        stdio: ["ignore", "pipe", "ignore"],
+      })
+        .toString()
+        .trim();
+    } catch {
+      return "local";
+    }
+  })();
 
 // Testing on a phone means hitting the dev server at this Mac's LAN address,
 // which Next treats as a cross-origin request and blocks for dev assets.
@@ -10,6 +28,10 @@ const lanOrigins = Object.values(networkInterfaces())
   .map((i) => i!.address);
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_BUILD: buildId,
+    NEXT_PUBLIC_BUILT_AT: new Date().toISOString(),
+  },
   allowedDevOrigins: lanOrigins,
   // The dev badge sits bottom-left, right on top of the Workouts tab.
   devIndicators: false,
