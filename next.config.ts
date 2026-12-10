@@ -30,7 +30,19 @@ const lanOrigins = Object.values(networkInterfaces())
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_BUILD: buildId,
-    NEXT_PUBLIC_BUILT_AT: new Date().toISOString(),
+    // Formatted here, in Martin's timezone, rather than on the client: a date
+    // the server and the phone would each format for themselves is a
+    // hydration mismatch, and a state hook to dodge that is a lot of
+    // machinery for a line that never changes after the build.
+    NEXT_PUBLIC_BUILT_AT: new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Argentina/Buenos_Aires",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date()),
   },
   allowedDevOrigins: lanOrigins,
   // The dev badge sits bottom-left, right on top of the Workouts tab.
