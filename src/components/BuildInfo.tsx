@@ -40,8 +40,14 @@ function readInset(side: "top" | "bottom"): number {
 
 export function BuildInfo() {
   const [m, setM] = useState<Measured | null>(null);
+  // Formatted after mount: the server's timezone isn't the phone's, and a
+  // date rendered on both sides is a hydration mismatch waiting to happen.
+  const [builtAt, setBuiltAt] = useState<string | null>(null);
 
   useEffect(() => {
+    const stamp = process.env.NEXT_PUBLIC_BUILT_AT;
+    setBuiltAt(stamp ? new Date(stamp).toLocaleString() : "unknown");
+
     const read = () => {
       const bar = document.querySelector("nav");
       const rect = bar?.getBoundingClientRect();
@@ -62,17 +68,13 @@ export function BuildInfo() {
     return () => window.removeEventListener("resize", read);
   }, []);
 
-  const builtAt = process.env.NEXT_PUBLIC_BUILT_AT;
-
   return (
     <section className="mt-10">
       <h2 className="section-label">Build</h2>
       <div className="card mt-3 flex items-center justify-between gap-3 p-4">
         <div className="min-w-0">
           <p className="metric text-sm font-semibold">{process.env.NEXT_PUBLIC_BUILD}</p>
-          <p className="metric mt-0.5 text-xs text-ink/60">
-            {builtAt ? new Date(builtAt).toLocaleString() : "unknown"}
-          </p>
+          <p className="metric mt-0.5 text-xs text-ink/60">{builtAt ?? "\u00a0"}</p>
         </div>
         <button
           type="button"
