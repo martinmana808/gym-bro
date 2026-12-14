@@ -3,6 +3,8 @@ import { requireUserId } from "@/auth";
 import { getHistoryTotals, listRecentSessions } from "@/db/queries";
 import { formatClock } from "@/lib/workout";
 import { CompletionTrend } from "@/components/CompletionTrend";
+import { LifeDataLine } from "@/components/LifeDataLine";
+import { lifeDataViews } from "@/db/lifeData";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,11 @@ export default async function HistoryPage() {
     listRecentSessions(userId),
     getHistoryTotals(userId),
   ]);
+  // Whether each session made it into Life data (none until the Mac reports in).
+  const lifeData = await lifeDataViews(
+    userId,
+    sessions.map((s) => ({ id: s.sessionId, startedAt: s.startedAt, finishedAt: s.finishedAt })),
+  );
 
   const groups: { label: string; entries: typeof sessions }[] = [];
   for (const s of sessions) {
@@ -117,6 +124,11 @@ export default async function HistoryPage() {
                 {s.repCount === 1 ? "" : "s"}
                 {s.volume > 0 && ` · ${Math.round(s.volume).toLocaleString()} kg`}
               </p>
+              <LifeDataLine
+                sessionId={s.sessionId}
+                initial={lifeData.get(s.sessionId) ?? null}
+                className="mt-1.5"
+              />
             </Link>
           ))}
         </section>

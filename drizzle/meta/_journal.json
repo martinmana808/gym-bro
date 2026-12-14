@@ -64,6 +64,13 @@
       "when": 1797264802680,
       "tag": "0008_per_set_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797274634554,
+      "tag": "0009_lifedata_status",
+      "breakpoints": true
     }
   ]
 }

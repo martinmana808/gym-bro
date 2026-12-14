@@ -165,6 +165,36 @@ export const setNotes = pgTable(
   (t) => [uniqueIndex("set_notes_unique_set").on(t.sessionId, t.exerciseId, t.setNumber)],
 );
 
+// Life data: what the Mac job (scripts/lifedata.mjs --live) did with each
+// finished session. The Mac writes the day's block to Gym-bro.md in Drive and
+// then tells the app (POST /api/lifedata/status) which finished sessions are in
+// the file; one row each, so the session and History can say "Life data:
+// escrito 21:56". `writtenAt` is when the block with it was appended — or,
+// for one that was already there, when the Mac first confirmed it.
+export const lifedataWrites = pgTable("lifedata_writes", {
+  sessionId: uuid("session_id")
+    .primaryKey()
+    .references(() => sessions.id, { onDelete: "cascade" }),
+  writtenAt: timestamp("written_at", { withTimezone: true }).notNull(),
+});
+
+// The one Mac that writes Life data, as it last reported in (a single row,
+// id "mac"). `lastError` is set while its latest check failed — no database,
+// no Drive — and cleared by the next one that works, so the app can tell
+// "esperando a la Mac" (it hasn't checked since the finish) from "no se pudo
+// escribir" (it checked and failed). `userEmail` is whose sessions it writes;
+// nobody else is shown a Life data line. `firstSeenAt` is when the line was
+// switched on: sessions from long before it never get one.
+export const lifedataMac = pgTable("lifedata_mac", {
+  id: text("id").primaryKey(),
+  userEmail: text("user_email"),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }).notNull(),
+  lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
+});
+
 // One row per installed device that opted into push. `endpoint` is the push
 // service URL the browser handed us; it is the natural key (a device that
 // re-subscribes gets a new one, and stale ones are deleted on 404/410).
@@ -202,6 +232,8 @@ export type SessionNote = typeof sessionNotes.$inferSelect;
 export type SetNote = typeof setNotes.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type RestAlert = typeof restAlerts.$inferSelect;
+export type LifedataWrite = typeof lifedataWrites.$inferSelect;
+export type LifedataMac = typeof lifedataMac.$inferSelect;
 
 // Compat shapes the query layer synthesizes so the existing UI is unchanged.
 // A "workout" in the UI is a Day + its Base variation; a "block" is a run of

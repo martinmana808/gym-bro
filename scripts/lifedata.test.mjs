@@ -28,6 +28,15 @@ import {
   planNext,
   readState,
   runLive,
+  liveCheck,
+  activeEnd,
+  activeMinutes,
+  statusPayload,
+  reportStatus,
+  failureLine,
+  recoveryLine,
+  LEFT_OPEN_AFTER_MS,
+  SLEPT_AFTER_MS,
   IDLE_EVERY_MS,
   NIGHTLY_DAYS,
   RETRY_EVERY_MS,
@@ -815,8 +824,10 @@ describe("writing as he finishes (--live)", () => {
     h.answer({ [DATE]: [morning] });
     const t0 = at("2026-11-12T15:00:00Z").getTime();
     await h.run(new Date(t0));
-    expect(await h.run(new Date(t0 + 60_000))).toBeNull();
-    expect(await h.run(new Date(t0 + IDLE_EVERY_MS - 60_000))).toBeNull();
+    // The Mac awake: launchd ticks every minute, and none of them asks.
+    for (let t = t0 + 60_000; t < t0 + IDLE_EVERY_MS; t += 60_000) {
+      expect(await h.run(new Date(t))).toBeNull();
+    }
     expect(h.calls).toHaveLength(1);
     await h.run(new Date(t0 + IDLE_EVERY_MS));
     expect(h.calls).toHaveLength(2);
@@ -888,5 +899,309 @@ describe("writing as he finishes (--live)", () => {
     expect(await h.run(t0, { dryRun: true })).toHaveLength(1);
     expect(h.text()).toBeNull();
     expect(fs.existsSync(h.statePath)).toBe(false);
+  });
+});
+
+describe("a session left open for days (12/12, finished 14/12)", () => {
+  // Started 12/12 17:14, sets until 17:51, paused 84 minutes somewhere, then
+  // left open. On 14/12 at 12:32 the last 9 sets were typed in within seconds
+  // and Finish was tapped — the real shape of the session the card is about.
+  const startedAt = at("2026-12-12T20:14:07Z"); // 17:14
+  const onTheDay = [at("2026-12-12T20:17:18Z"), at("2026-12-12T20:40:00Z"), at("2026-12-12T20:51:24Z")];
+  const typedInLater = [at("2026-12-14T15:32:37Z"), at("2026-12-14T15:32:45Z")];
+  const finishedAt = at("2026-12-14T15:32:48Z"); // 14/12 12:32
+  const pausedMs = 84 * 60_000;
+
+  it("ends at the last set before the gap, not at the Finish two days later", () => {
+    const end = activeEnd({ startedAt, times: [...onTheDay, ...typedInLater], finishedAt, pausedMs });
+    expect(end.leftOpen).toBe(true);
+    expect(end.endedAt).toEqual(at("2026-12-12T20:51:24Z")); // 17:51
+  });
+
+  it("keeps an ordinary finish exactly as it was", () => {
+    const fin = at("2026-12-12T20:55:00Z");
+    expect(activeEnd({ startedAt, times: onTheDay, finishedAt: fin, pausedMs: 0 })).toEqual({
+      endedAt: fin,
+      leftOpen: false,
+    });
+    // A long pause in the middle is a pause, not a session left open.
+    const afterPause = at("2026-12-13T00:30:00Z"); // 4h10 after the last set
+    const resumed = activeEnd({
+      startedAt,
+      times: [...onTheDay, afterPause],
+      finishedAt: at("2026-12-13T00:35:00Z"),
+      pausedMs: 4 * 3600_000,
+    });
+    expect(resumed.leftOpen).toBe(false);
+    // An unfinished session ends at its last set before the trail went cold.
+    expect(activeEnd({ startedAt, times: [...onTheDay, ...typedInLater], pausedMs }).endedAt).toEqual(
+      at("2026-12-12T20:51:24Z"),
+    );
+    expect(activeEnd({ startedAt, times: [] }).endedAt).toBeNull();
+    expect(LEFT_OPEN_AFTER_MS).toBe(3 * 3600_000);
+  });
+
+  it("writes a duration in minutes, not 2514, on its own day, and says when it was finished", () => {
+    const { endedAt, leftOpen } = activeEnd({
+      startedAt,
+      times: [...onTheDay, ...typedInLater],
+      finishedAt,
+      pausedMs,
+    });
+    const s = session({ day: "Day 1", startedAt, endedAt, finishedAt, leftOpen, pausedMs, logged: 27, planned: 27 });
+    expect(activeMinutes(s)).toBe(37);
+    const block = blockFor(lifeDate(startedAt), [s]);
+    const summary = block.split("\n")[0];
+    expect(summary.startsWith("2026-12-12 · ")).toBe(true);
+    expect(summary).toContain("at: 17:14 · duration: 37min");
+    expect(summary).toContain("ended: 17:51 · left open: finished 2026-12-14 12:32");
+    expect(summary).not.toMatch(/duration: \d{4,}min/);
+  });
+
+  it("counts an ordinary session the same as always, pause taken off", () => {
+    const s = session({ pausedMs: 10 * 60_000 }); // 20:58–21:55
+    expect(activeMinutes(s)).toBe(47);
+    expect(sessionFields(s)).not.toContainEqual(expect.stringMatching(/^left open/));
+  });
+});
+
+describe("telling the app, and the log (--live)", () => {
+  const DATE = "2026-11-12";
+  const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "lifedata-status-"));
+  const first = session({
+    id: "11111111-1111-4111-8111-111111111111",
+    day: "Day 1",
+    startedAt: at("2026-11-12T11:00:00Z"), // 08:00
+    endedAt: at("2026-11-12T11:30:00Z"),
+    logged: 2,
+    planned: 2,
+    exercises: [
+      ex("Press plano", 2, 2, {
+        sets_: [set(1), set(2)],
+        notes_: [{ setNumber: 2, note: "incline, flat bench taken" }],
+      }),
+    ],
+  });
+  const second = session({
+    id: "22222222-2222-4222-8222-222222222222",
+    day: "Day 3",
+    startedAt: at("2026-11-12T23:00:00Z"), // 20:00
+    endedAt: at("2026-11-12T23:40:00Z"),
+    logged: 2,
+    planned: 2,
+    exercises: [ex("Vuelos laterales", 2, 2, { sets_: [set(1), set(2)] })],
+  });
+
+  function harness() {
+    const dir = tmp();
+    const statePath = path.join(tmp(), "lifedata.json");
+    let answer = { byDate: new Map(), openActivity: null, user: { email: "martin@example.test" } };
+    let failure = null;
+    return {
+      dir,
+      statePath,
+      text: () => fs.readFileSync(path.join(dir, "Gym-bro.md"), "utf8"),
+      state: () => readState(statePath),
+      answer: (byDate) => {
+        answer = { ...answer, byDate: new Map(Object.entries(byDate)) };
+      },
+      fail: (e) => {
+        failure = e;
+      },
+      check: (now, extra = {}) =>
+        liveCheck({
+          now,
+          dir,
+          statePath,
+          read: async () => {
+            if (failure) throw failure;
+            return answer;
+          },
+          ...extra,
+        }),
+    };
+  }
+
+  it("says which finished sessions are now in the file, and when they were appended", async () => {
+    const h = harness();
+    h.answer({ [DATE]: [first] });
+    const now = at("2026-11-12T11:31:00Z");
+    const r = await h.check(now);
+    expect(r).toMatchObject({ checked: true, ok: true, recovered: null, userEmail: "martin@example.test" });
+    expect(r.written).toEqual([{ sessionId: first.id, appendedAt: now.toISOString() }]);
+    // The per-set notes that came in today ride on their set's line.
+    expect(h.text()).toContain("set 2 · 40kg × 10 reps · 20:00 · note: incline, flat bench taken");
+
+    // Next check, nothing new: still written, but not appended again.
+    const later = await h.check(at("2026-11-12T12:05:00Z"));
+    expect(later.appended).toEqual([]);
+    expect(later.written).toEqual([{ sessionId: first.id, appendedAt: null }]);
+
+    expect(statusPayload(r, now)).toEqual({
+      at: now.toISOString(),
+      ok: true,
+      error: null,
+      userEmail: "martin@example.test",
+      written: r.written,
+    });
+  });
+
+  it("writes two sessions the same day as one block with sessions: 2, both written", async () => {
+    const h = harness();
+    h.answer({ [DATE]: [first] });
+    await h.check(at("2026-11-12T11:31:00Z"));
+    h.answer({ [DATE]: [first, second] });
+    const now = at("2026-11-12T23:41:00Z");
+    const r = await h.check(now);
+    expect(r.appended).toHaveLength(1);
+    const last = lastBlockFor(h.text(), DATE);
+    expect(last.split("\n")[0]).toMatch(/^2026-11-12 · sessions: 2 · /);
+    expect(parseBlocks(h.text())).toHaveLength(2); // the first block is still there
+    expect(r.written).toEqual([
+      { sessionId: first.id, appendedAt: now.toISOString() },
+      { sessionId: second.id, appendedAt: now.toISOString() },
+    ]);
+  });
+
+  it("counts failed attempts with their reason, and marks the first check that works again", async () => {
+    const h = harness();
+    const t0 = at("2026-11-12T23:41:00Z").getTime();
+    h.fail(new Error("connect ECONNREFUSED 127.0.0.1:5999"));
+    const r1 = await h.check(new Date(t0));
+    expect(r1).toMatchObject({ checked: true, ok: false, reason: "connect ECONNREFUSED 127.0.0.1:5999" });
+    expect(r1.failing).toEqual({ since: t0, count: 1, reason: "connect ECONNREFUSED 127.0.0.1:5999" });
+    expect(statusPayload(r1, new Date(t0))).toMatchObject({
+      ok: false,
+      error: "connect ECONNREFUSED 127.0.0.1:5999",
+      written: [],
+    });
+
+    expect((await h.check(new Date(t0 + 60_000))).checked).toBe(false); // waits for the retry
+    const r2 = await h.check(new Date(t0 + RETRY_EVERY_MS));
+    expect(r2.failing).toMatchObject({ since: t0, count: 2 });
+    expect(h.state().failing.count).toBe(2);
+
+    h.fail(null);
+    h.answer({ [DATE]: [second] });
+    const r3 = await h.check(new Date(t0 + 2 * RETRY_EVERY_MS));
+    expect(r3.ok).toBe(true);
+    expect(r3.recovered).toMatchObject({ since: t0, count: 2 });
+    expect(r3.appended).toHaveLength(1);
+    expect(h.state().failing).toBeUndefined();
+    expect(h.state().userEmail).toBe("martin@example.test");
+
+    // The next one is an ordinary check again.
+    expect((await h.check(new Date(t0 + 2 * RETRY_EVERY_MS + IDLE_EVERY_MS))).recovered).toBeNull();
+  });
+
+  it("treats a folder that isn't there as a failure like any other", async () => {
+    const h = harness();
+    const r = await liveCheck({
+      now: at("2026-11-12T23:41:00Z"),
+      dir: null,
+      why: 'no "Life data" folder found — set LIFE_DATA_DIR',
+      statePath: h.statePath,
+      read: async () => ({ byDate: new Map() }),
+    });
+    expect(r).toMatchObject({ ok: false, reason: 'no "Life data" folder found — set LIFE_DATA_DIR' });
+  });
+
+  it("re-checks the day of a session finished days after it started", async () => {
+    // The live check asks for yesterday and today; the database answers with
+    // the 12th as well, because a session started then was finished today.
+    const h = harness();
+    const startedAt = at("2026-11-12T20:14:00Z");
+    const left = session({
+      id: "33333333-3333-4333-8333-333333333333",
+      startedAt,
+      endedAt: at("2026-11-12T20:51:00Z"),
+      finishedAt: at("2026-11-14T15:32:00Z"),
+      leftOpen: true,
+    });
+    const r = await liveCheck({
+      now: at("2026-11-14T15:33:00Z"),
+      dir: h.dir,
+      statePath: h.statePath,
+      read: async (dates) => ({
+        byDate: new Map([[DATE, [left]]]),
+        openActivity: null,
+        dates: [DATE, ...dates],
+        user: { email: "martin@example.test" },
+      }),
+    });
+    expect(r.appended.map((b) => b.date)).toEqual([DATE]);
+    expect(r.written).toEqual([{ sessionId: left.id, appendedAt: "2026-11-14T15:33:00.000Z" }]);
+    expect(h.text()).toContain("duration: 37min");
+  });
+
+  it("looks straight away when the Mac wakes up, instead of waiting out the half hour", async () => {
+    // The Mac checked at 19:55 with nothing under way, so the next check is
+    // planned for 20:25. It sleeps through his session; on waking it looks at
+    // once rather than at the planned time.
+    const h = harness();
+    const t0 = at("2026-11-12T22:55:00Z").getTime(); // 19:55, idle check
+    await h.check(new Date(t0));
+    expect(h.state().nextCheckAt).toBe(t0 + IDLE_EVERY_MS);
+    expect((await h.check(new Date(t0 + 60_000))).checked).toBe(false); // awake, idle: waits
+    expect(h.state().tickAt).toBe(t0 + 60_000);
+
+    // Asleep from 19:56 for 6 minutes — longer than SLEPT_AFTER_MS without a
+    // tick — and still well before the planned check.
+    h.answer({ [DATE]: [second] });
+    const woke = t0 + 60_000 + SLEPT_AFTER_MS + 60_000;
+    expect(woke).toBeLessThan(t0 + IDLE_EVERY_MS);
+    const r = await h.check(new Date(woke));
+    expect(r).toMatchObject({ checked: true, ok: true });
+    expect(r.appended).toHaveLength(1);
+  });
+
+  it("retries 5 minutes after a failed check made on waking, not at the half-hour plan", async () => {
+    const h = harness();
+    const t0 = at("2026-11-12T22:55:00Z").getTime();
+    await h.check(new Date(t0)); // idle: next check planned for t0 + 30 min
+    await h.check(new Date(t0 + 60_000)); // a tick, awake
+    const woke = t0 + 60_000 + SLEPT_AFTER_MS + 60_000;
+    h.fail(new Error("write CONNECT_TIMEOUT"));
+    expect(await h.check(new Date(woke))).toMatchObject({ ok: false });
+    // Awake again, ticking every minute: the next attempt is at the retry.
+    for (let t = woke + 60_000; t < woke + RETRY_EVERY_MS; t += 60_000) {
+      expect((await h.check(new Date(t))).checked).toBe(false);
+    }
+    const again = await h.check(new Date(woke + RETRY_EVERY_MS));
+    expect(again).toMatchObject({ checked: true, ok: false, failing: { count: 2 } });
+    expect(woke + RETRY_EVERY_MS).toBeLessThan(t0 + IDLE_EVERY_MS);
+  });
+
+  it("logs one dated line per failed attempt and one on recovery", () => {
+    const now = at("2026-12-14T18:07:00Z"); // 15:07
+    const f1 = { since: now.getTime(), count: 1, reason: "connect ECONNREFUSED 127.0.0.1:5999" };
+    expect(failureLine(f1, now, now.getTime() + RETRY_EVERY_MS)).toBe(
+      "[lifedata] 2026-12-14 15:07 live: FAILED (attempt failed): connect ECONNREFUSED 127.0.0.1:5999 — nothing written, next try 15:12",
+    );
+    const f3 = { ...f1, count: 3, since: now.getTime() - 10 * 60_000 };
+    expect(failureLine(f3, now, now.getTime() + RETRY_EVERY_MS)).toContain(
+      "FAILED (attempt 3 failing since 14:57)",
+    );
+    expect(recoveryLine(f3, at("2026-12-14T18:12:00Z"))).toBe(
+      "[lifedata] 2026-12-14 15:12 live: recovered after 3 failed attempts since 14:57 (last: connect ECONNREFUSED 127.0.0.1:5999)",
+    );
+  });
+
+  it("posts the report with the token, and says what the app answered when it says no", async () => {
+    const calls = [];
+    const ok = async (url, init) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    };
+    await reportStatus({ url: "http://app.test/api/lifedata/status", token: "s3cret", payload: { ok: true }, fetchImpl: ok });
+    expect(calls[0].init.method).toBe("POST");
+    expect(calls[0].init.headers.authorization).toBe("Bearer s3cret");
+    expect(JSON.parse(calls[0].init.body)).toEqual({ ok: true });
+
+    const missing = async () =>
+      new Response(JSON.stringify({ error: "the lifedata tables are missing" }), { status: 503 });
+    await expect(
+      reportStatus({ url: "http://app.test", token: "s3cret", payload: {}, fetchImpl: missing }),
+    ).rejects.toThrow(/the app answered 503 .*tables are missing/);
   });
 });

@@ -14,6 +14,7 @@ import { formatStepTarget, type ActiveSessionInput } from "@/lib/activeSession";
 import { deriveWeeks, missingCells, type WeekCol } from "@/lib/weeks";
 import { buildSheetRows, type SheetRow, type SheetWeekMeta } from "@/lib/sheet";
 import { completionOf, percentOf, type Completion, type CompletionExercise } from "@/lib/completion";
+import { sessionDurationSeconds } from "@/lib/sessionDuration";
 
 /**
  * A skipped set lives in the same table as a logged one, flagged. Every
@@ -701,6 +702,7 @@ export type HistoryEntry = {
   programName: string;
   weekName: string;
   startedAt: Date;
+  finishedAt: Date;
   durationSeconds: number;
   setCount: number;
   repCount: number;
@@ -750,10 +752,9 @@ export async function listRecentSessions(userId: string, limit = 60): Promise<Hi
   return finished.map((s) => {
     const day = dayById.get(s.dayId);
     const program = day ? programById.get(day.programId) : undefined;
+    const mine = logs.filter((l) => l.sessionId === s.id);
     const totals = sessionTotals(
-      logs
-        .filter((l) => l.sessionId === s.id)
-        .map((l) => ({ ...l, weightUnit: unitByExercise.get(l.exerciseId) })),
+      mine.map((l) => ({ ...l, weightUnit: unitByExercise.get(l.exerciseId) })),
     );
     return {
       sessionId: s.id,
@@ -763,11 +764,10 @@ export async function listRecentSessions(userId: string, limit = 60): Promise<Hi
       programName: program?.name ?? "",
       weekName: variationById.get(s.variationId)?.name ?? "",
       startedAt: s.startedAt,
-      // Paused stretches aren't workout time.
-      durationSeconds: Math.max(
-        0,
-        (s.finishedAt!.getTime() - s.startedAt.getTime() - s.pausedMs) / 1000,
-      ),
+      finishedAt: s.finishedAt!,
+      // Paused stretches aren't workout time, and a session left open for
+      // days ends at its last set, not at the Finish days later.
+      durationSeconds: sessionDurationSeconds({ ...s, finishedAt: s.finishedAt! }, mine),
       setCount: totals.sets,
       repCount: totals.reps,
       volume: totals.volume,

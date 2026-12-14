@@ -35,6 +35,20 @@
  * A phone with no signal keeps the finish in its outbox until it uploads; a
  * Mac with no connection just tries again a few minutes later.
  *
+ * A failure is never silent. Every failed check leaves one dated line in the
+ * log with the reason, and the check that works again leaves one saying so.
+ * After every check `--live` also tells the app how it went (POST to
+ * LIFEDATA_STATUS_URL with LIFEDATA_STATUS_TOKEN): which finished sessions are
+ * in the file, or why nothing could be written. The app keeps that in its own
+ * database and shows it under each session: "Life data: escrito 21:56",
+ * "esperando a la Mac", "no se pudo escribir (…)". It goes through the app,
+ * not straight into the database, so a database the Mac can't reach is still
+ * reported, and so this script still never writes to the database at all.
+ *
+ * A session left open for days and finished later (started on the 12th,
+ * finished on the 14th) stays on its own day and ends at the last set before
+ * the trail went cold — see `activeEnd` — instead of counting two days.
+ *
  * The connection string lives in `.env.lifedata` as LIFEDATA_DATABASE_URL —
  * deliberately NOT named DATABASE_URL in a file Next.js reads, because
  * src/db/index.ts switches to that Postgres the moment DATABASE_URL exists and
@@ -60,10 +74,27 @@ export const WATCH_EVERY_MS = 50_000;
 export const WATCH_FOR_MS = 3 * 3600_000;
 /** After a failed check (no connection, Drive not there), try again this soon. */
 export const RETRY_EVERY_MS = 5 * 60_000;
+/**
+ * launchd runs it every minute while the Mac is awake, so a longer gap since
+ * the last tick means it was asleep or off: it looks straight away instead of
+ * waiting out the half hour, because a session may have been finished meanwhile.
+ */
+export const SLEPT_AFTER_MS = 5 * 60_000;
 /** The nightly re-check waits until 04:05, like the job it replaces. */
 export const NIGHTLY_AFTER_MS = 5 * 60_000;
 /** Closed days the nightly re-check covers: yesterday and the 7 before it. */
 export const NIGHTLY_DAYS = 8;
+/**
+ * Nothing logged for this long (plus any time paused) means the session was
+ * left open, not trained: it ends at the last thing logged before the gap.
+ */
+export const LEFT_OPEN_AFTER_MS = 3 * 3600_000;
+/**
+ * `--live` also re-checks the day of any session finished this recently, so a
+ * session started on an earlier day and finished today is rewritten now, not
+ * only by the nightly re-check.
+ */
+export const RECENTLY_FINISHED_MS = 24 * 3600_000;
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -124,6 +155,56 @@ export function recentDays(nowDate, count, tz = TZ) {
 
 export const minutesOf = (ms) => Math.max(0, Math.round(ms / 60_000));
 
+/** "2026-12-14 12:32", Buenos Aires — a moment on another day than the block's. */
+export function localDateTime(date, tz = TZ) {
+  const p = parts(date, tz);
+  return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}`;
+}
+
+/**
+ * Where a session really ended. Walk what was logged (each set, and the
+ * finish) in time order from the start; a gap of more than
+ * LEFT_OPEN_AFTER_MS, plus whatever time it spent paused, means it was left
+ * open there, and it ends at the last thing logged before the gap. The 12/12
+ * session that was finished on 14/12 at 12:32 ends at its last set on the
+ * 12th: the sets typed in on the 14th still belong to it (and are listed), but
+ * the two days in between are not training.
+ *
+ * `leftOpen` is only ever true for a finished session whose finish came after
+ * such a gap. An ordinary finish — the finish within the window of the last
+ * set — keeps its own time exactly, as before.
+ */
+export function activeEnd({ startedAt, times = [], finishedAt = null, pausedMs = 0 }) {
+  const start = startedAt.getTime();
+  const limit = LEFT_OPEN_AFTER_MS + (pausedMs ?? 0);
+  const events = times
+    .filter(Boolean)
+    .map((t) => t.getTime())
+    .concat(finishedAt ? [finishedAt.getTime()] : [])
+    .filter((t) => t >= start)
+    .sort((a, b) => a - b);
+  let end = start;
+  for (const t of events) {
+    if (t - end > limit) break;
+    end = t;
+  }
+  if (finishedAt) {
+    return end >= finishedAt.getTime()
+      ? { endedAt: finishedAt, leftOpen: false }
+      : { endedAt: new Date(end), leftOpen: true };
+  }
+  return { endedAt: events.length ? new Date(end) : null, leftOpen: false };
+}
+
+/**
+ * Minutes trained. Time paused is taken off, except for a session left open:
+ * there the pause may well have been the leaving, and taking it off the part
+ * that was trained would make it shorter than it was (the 12/12 session had
+ * 84 minutes paused against 37 minutes of sets).
+ */
+export const activeMinutes = (s) =>
+  minutesOf(s.endedAt.getTime() - s.startedAt.getTime() - (s.leftOpen ? 0 : s.pausedMs));
+
 // ---------------------------------------------------------------- the block
 
 /**
@@ -136,7 +217,7 @@ export function sessionFields(s) {
     `workout: ${s.program}`,
     `day: ${s.day}`,
     `at: ${localTime(s.startedAt)}`,
-    `duration: ${minutesOf(s.endedAt.getTime() - s.startedAt.getTime() - s.pausedMs)}min`,
+    `duration: ${activeMinutes(s)}min`,
     `done: ${percent(s.logged, s.planned)}%`,
     `sets: ${s.logged}/${s.planned}`,
     `reps: ${s.reps}`,
@@ -146,6 +227,11 @@ export function sessionFields(s) {
   // Added after the fields he already had, so nothing above shifts.
   if (s.finished) fields.push(`ended: ${localTime(s.endedAt)}`);
   if (!s.finished) fields.push("status: unfinished");
+  // Left open and finished on a later visit: `ended:` is the last set before
+  // the gap, and this says when the Finish itself came, so nothing is hidden.
+  if (s.finished && s.leftOpen && s.finishedAt) {
+    fields.push(`left open: finished ${localDateTime(s.finishedAt)}`);
+  }
   return fields;
 }
 
@@ -361,9 +447,7 @@ export function blockFor(date, sessions) {
     `workout: ${programs.join(", ")}`,
     `day: ${sessions.map((s) => s.day).join(", ")}`,
     `at: ${localTime(sessions[0].startedAt)}`,
-    `duration: ${total((s) =>
-      minutesOf(s.endedAt.getTime() - s.startedAt.getTime() - s.pausedMs),
-    )}min`,
+    `duration: ${total(activeMinutes)}min`,
     `done: ${percent(logged, planned)}%`,
     `sets: ${logged}/${planned}`,
     `reps: ${total((s) => s.reps)}`,
@@ -478,7 +562,10 @@ export function candidatesFor(dates, byDate, openDate) {
       const all = byDate.get(date) ?? [];
       const sessions = date === openDate ? all.filter((s) => s.finished) : all;
       const text = blockFor(date, sessions);
-      return text ? { date, text } : null;
+      // The finished sessions this block carries: once it is the date's last
+      // block in the file, those are the ones the app may call "escrito".
+      const finished = sessions.filter((s) => s.finished && s.id).map((s) => s.id);
+      return text ? { date, text, finished } : null;
     })
     .filter(Boolean);
 }
@@ -496,7 +583,8 @@ export function due(state, now) {
   const waiting = state.retryAt > t;
   const nightly =
     !waiting && state.nightlyFor !== closed && t >= dayStart(today).getTime() + NIGHTLY_AFTER_MS;
-  const live = !waiting && !(state.nextCheckAt > t);
+  const woke = state.tickAt != null && t - state.tickAt > SLEPT_AFTER_MS;
+  const live = !waiting && (!(state.nextCheckAt > t) || woke);
   return { live, nightly, today, closed };
 }
 
@@ -530,60 +618,176 @@ export function writeState(file, state) {
 export const defaultStatePath = (home = os.homedir()) =>
   path.join(home, "Library", "Application Support", "gym-bro", "lifedata.json");
 
+/** The reason an error gives, even a refused connection (an AggregateError with no message). */
+export const reasonOf = (e) =>
+  String(e?.message || e?.errors?.[0]?.message || e?.code || e || "unknown error").trim();
+
 /**
- * One `--live` tick. `read(dates)` returns `{ byDate, openActivity }`; it is
- * only called when a check is due. Returns what it appended (an empty list
- * when there was nothing new) or `null` when it was not time to look.
+ * One `--live` check, and everything that came of it:
+ *
+ *   { checked: false }                      not time to look
+ *   { checked: true, ok: true, appended, written, recovered, userEmail }
+ *   { checked: true, ok: false, reason, failing, userEmail }
+ *
+ * `read(dates)` returns `{ byDate, openActivity, user, dates? }`; it is only
+ * called when a check is due. It may widen the dates (a session started days
+ * ago and finished today), and says so in `dates`.
+ *
+ * `written` lists every finished session whose day's block is now the last one
+ * in the file — `appendedAt` is now when this check appended it, null when it
+ * was already there. `failing` counts the failed attempts in a row and when
+ * they began; `recovered` is that record on the first check that works again.
  *
  * Nothing in the folder or the state changes on a dry run, and a dry run
- * always looks. A failed read leaves the file alone and tries again in a few
- * minutes; the error goes up to the caller to be logged.
+ * always looks. A failed read, or a folder that can't be written, leaves the
+ * file alone and tries again in a few minutes.
  */
-export async function runLive({ now = new Date(), dir, why, statePath, read, dryRun = false }) {
+export async function liveCheck({ now = new Date(), dir, why, statePath, read, dryRun = false }) {
   const state = readState(statePath);
   const { live, nightly, today, closed } = due(state, now);
-  if (!dryRun && !live && !nightly) return null;
-
-  const dates = nightly
-    ? [...recentDays(now, NIGHTLY_DAYS), today]
-    : [closed, today];
-
-  let data;
-  try {
-    if (!dir) throw new Error(why ?? "no Life data folder");
-    data = await read(dates);
-  } catch (e) {
-    if (!dryRun) {
-      writeState(statePath, { ...state, retryAt: now.getTime() + RETRY_EVERY_MS });
-    }
-    throw e;
+  if (!dryRun && !live && !nightly) {
+    // Only the tick is noted, so a Mac that wakes up can tell it slept.
+    writeState(statePath, { ...state, tickAt: now.getTime() });
+    return { checked: false };
   }
 
-  const file = path.join(dir, FILE_NAME);
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-  const pending = blocksToAppend(existing, candidatesFor(dates, data.byDate, today));
-  if (dryRun) return pending;
+  const asked = nightly ? [...recentDays(now, NIGHTLY_DAYS), today] : [closed, today];
 
-  appendBlocks(file, pending);
-  writeState(statePath, {
-    nextCheckAt: planNext(now, data.openActivity),
-    nightlyFor: nightly ? closed : state.nightlyFor,
+  let data, dates, candidates, pending;
+  try {
+    if (!dir) throw new Error(why ?? "no Life data folder");
+    data = await read(asked);
+    dates = data.dates?.length ? [...new Set(data.dates)].sort() : asked;
+    const file = path.join(dir, FILE_NAME);
+    const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    candidates = candidatesFor(dates, data.byDate, today);
+    pending = blocksToAppend(existing, candidates);
+    if (!dryRun) appendBlocks(file, pending);
+  } catch (e) {
+    const reason = reasonOf(e);
+    const failing = {
+      since: state.failing?.since ?? now.getTime(),
+      count: (state.failing?.count ?? 0) + 1,
+      reason,
+    };
+    if (!dryRun) {
+      writeState(statePath, {
+        ...state,
+        retryAt: now.getTime() + RETRY_EVERY_MS,
+        // The retry is the next check, whatever the last good one planned: a
+        // check made on waking can fail with the half-hour plan still ahead.
+        nextCheckAt: now.getTime() + RETRY_EVERY_MS,
+        failing,
+        tickAt: now.getTime(),
+      });
+    }
+    return { checked: true, ok: false, error: e, reason, failing, userEmail: state.userEmail ?? null };
+  }
+
+  const userEmail = data.user?.email ?? state.userEmail ?? null;
+  if (!dryRun) {
+    writeState(statePath, {
+      nextCheckAt: planNext(now, data.openActivity),
+      nightlyFor: nightly ? closed : state.nightlyFor,
+      tickAt: now.getTime(),
+      ...(userEmail ? { userEmail } : {}),
+      // Whether the app could be told is the caller's business; keep it.
+      ...(state.reportFailing ? { reportFailing: state.reportFailing } : {}),
+    });
+  }
+  const appendedDates = new Set(pending.map((b) => b.date));
+  const written = candidates.flatMap((c) =>
+    c.finished.map((sessionId) => ({
+      sessionId,
+      appendedAt: appendedDates.has(c.date) ? now.toISOString() : null,
+    })),
+  );
+  return {
+    checked: true,
+    ok: true,
+    appended: pending,
+    written,
+    recovered: state.failing ?? null,
+    userEmail,
+  };
+}
+
+/**
+ * One `--live` tick, as a list: what it appended (an empty list when there was
+ * nothing new) or `null` when it was not time to look. A failure is thrown, for
+ * the caller to log. `liveCheck` has the whole story.
+ */
+export async function runLive(opts) {
+  const result = await liveCheck(opts);
+  if (!result.checked) return null;
+  if (!result.ok) throw result.error;
+  return result.appended;
+}
+
+// ---------------------------------------------------------------- telling the app
+
+/**
+ * What the app is told after a check: when, whether it worked (and if not,
+ * why), whose data it is, and which finished sessions are in the file.
+ */
+export function statusPayload(result, now) {
+  return {
+    at: now.toISOString(),
+    ok: result.ok,
+    error: result.ok ? null : result.reason,
+    userEmail: result.userEmail ?? null,
+    written: result.ok ? result.written : [],
+  };
+}
+
+/** POST the payload to the app. Throws with the app's answer when it isn't a yes. */
+export async function reportStatus({ url, token, payload, fetchImpl = fetch, timeoutMs = 10_000 }) {
+  const res = await fetchImpl(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs),
   });
-  return pending;
+  if (!res.ok) {
+    const body = (await res.text().catch(() => "")).slice(0, 160).trim();
+    throw new Error(`the app answered ${res.status}${body ? ` ${body}` : ""}`);
+  }
+}
+
+// ---------------------------------------------------------------- the log
+
+const stampOf = (ms) => localDateTime(new Date(ms));
+
+/** One line per failed attempt: when, which attempt, why, and when it tries again. */
+export function failureLine(failing, now, retryAt) {
+  const which =
+    failing.count > 1
+      ? `attempt ${failing.count} failing since ${localTime(new Date(failing.since))}`
+      : "attempt failed";
+  return `[lifedata] ${stampOf(now.getTime())} live: FAILED (${which}): ${failing.reason} — nothing written, next try ${localTime(new Date(retryAt))}`;
+}
+
+/** One line when a check works again after failing. */
+export function recoveryLine(failing, now) {
+  const n = failing.count;
+  return `[lifedata] ${stampOf(now.getTime())} live: recovered after ${n} failed attempt${n === 1 ? "" : "s"} since ${localTime(new Date(failing.since))} (last: ${failing.reason})`;
 }
 
 // ---------------------------------------------------------------- the data
 
-function loadUrl(env = process.env) {
-  if (env.LIFEDATA_DATABASE_URL) return env.LIFEDATA_DATABASE_URL;
+/** A setting from the environment, or else from `.env.lifedata` in the repo. */
+function loadEnv(name, env = process.env) {
+  if (env[name]) return env[name];
   const file = path.join(REPO, ".env.lifedata");
   if (!fs.existsSync(file)) return null;
   for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-    const m = /^\s*LIFEDATA_DATABASE_URL\s*=\s*(.*)$/.exec(line);
-    if (m) return m[1].trim().replace(/^["']|["']$/g, "");
+    const m = new RegExp(`^\\s*${name}\\s*=\\s*(.*)$`).exec(line);
+    if (m) return m[1].trim().replace(/^["']|["']$/g, "") || null;
   }
   return null;
 }
+
+const loadUrl = (env = process.env) => loadEnv("LIFEDATA_DATABASE_URL", env);
 
 /**
  * Read the sessions of the given life days, grouped by date.
@@ -592,10 +796,7 @@ function loadUrl(env = process.env) {
  * appears (a real Google sign-in next to the dev login) this stops and says
  * so rather than quietly logging someone else's workouts.
  */
-async function readDays(sql, dates) {
-  const from = dayStart(dates[0]);
-  const to = new Date(dayStart(dates[dates.length - 1]).getTime() + 86_400_000);
-
+async function readDays(sql, asked, { finishedSince = null } = {}) {
   return sql.begin("read only", async (sql) => {
     const users = await sql`select id, email from users order by email`;
     if (users.length === 0) throw new Error("no users in the database");
@@ -608,6 +809,19 @@ async function readDays(sql, dates) {
           `${users.length} users — set LIFEDATA_USER_EMAIL to one of: ${users.map((u) => u.email).join(", ")}`,
         );
     }
+
+    // A session finished lately whose day is not among the asked ones — left
+    // open on the 12th, finished on the 14th — has its day checked too, so it
+    // is rewritten as soon as it is finished.
+    let dates = asked;
+    if (finishedSince) {
+      const late = await sql`
+        select s.started_at from sessions s
+         where s.user_id = ${user.id} and s.finished_at >= ${finishedSince}`;
+      dates = [...new Set([...asked, ...late.map((r) => lifeDate(r.started_at))])].sort();
+    }
+    const from = dayStart(dates[0]);
+    const to = new Date(dayStart(dates[dates.length - 1]).getTime() + 86_400_000);
 
     const rows = await sql`
       select s.id, s.started_at, s.finished_at, s.paused_ms, s.note,
@@ -634,7 +848,7 @@ async function readDays(sql, dates) {
          and s.started_at >= ${from}
          and s.started_at < ${to}
        order by s.started_at`;
-    if (!rows.length) return { user, byDate: new Map(), openActivity: null };
+    if (!rows.length) return { user, byDate: new Map(), openActivity: null, dates };
 
     // The last sign of life of a session not finished yet — its start or its
     // latest set — so `--live` knows he is training and keeps watching.
@@ -696,7 +910,12 @@ async function readDays(sql, dates) {
     const byDate = new Map();
     for (const r of rows) {
       const finished = r.finished_at != null;
-      const endedAt = r.finished_at ?? r.last_log_at;
+      const { endedAt, leftOpen } = activeEnd({
+        startedAt: r.started_at,
+        times: perSet.filter((l) => l.session_id === r.id).map((l) => l.created_at),
+        finishedAt: r.finished_at,
+        pausedMs: r.paused_ms,
+      });
       // Started and abandoned without logging anything is not a training day.
       if (!endedAt || (!finished && r.logged === 0)) continue;
       const date = lifeDate(r.started_at);
@@ -706,6 +925,8 @@ async function readDays(sql, dates) {
         day: r.day,
         startedAt: r.started_at,
         endedAt,
+        finishedAt: r.finished_at,
+        leftOpen,
         pausedMs: r.paused_ms,
         finished,
         logged: r.logged,
@@ -750,7 +971,7 @@ async function readDays(sql, dates) {
       if (!byDate.has(date)) byDate.set(date, []);
       byDate.get(date).push(session);
     }
-    return { user, byDate, openActivity };
+    return { user, byDate, openActivity, dates };
   });
 }
 
@@ -821,14 +1042,10 @@ async function main(argv) {
 
 /**
  * `--live`, as launchd runs it every minute. Silent when it is not time to
- * look or there is nothing new, so the log only holds what was written and
- * what went wrong.
+ * look or there is nothing new, so the log only holds what was written, what
+ * went wrong (one dated line per failed attempt) and when it works again.
  */
 async function live({ dir, why, dryRun }) {
-  const stamp = () => {
-    const p = parts(new Date());
-    return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}`;
-  };
   const statePath = (process.env.LIFEDATA_STATE ?? "").trim() || defaultStatePath();
   const read = async (dates) => {
     const url = loadUrl();
@@ -836,29 +1053,76 @@ async function live({ dir, why, dryRun }) {
     const { default: postgres } = await import("postgres");
     const sql = postgres(url, { max: 1, prepare: false, idle_timeout: 5, connect_timeout: 20 });
     try {
-      return await readDays(sql, dates);
+      return await readDays(sql, dates, {
+        finishedSince: new Date(Date.now() - RECENTLY_FINISHED_MS),
+      });
     } finally {
-      await sql.end({ timeout: 5 });
+      await sql.end({ timeout: 5 }).catch(() => {});
     }
   };
 
-  let appended;
-  try {
-    appended = await runLive({ dir, why, statePath, read, dryRun });
-  } catch (e) {
-    // A refused connection is an AggregateError with no message of its own.
-    const reason = e?.message || e?.errors?.[0]?.message || e?.code || String(e);
-    console.error(`[lifedata] ${stamp()} live: ${reason} — nothing written, trying again in a few minutes`);
-    return 1;
-  }
+  const now = new Date();
+  const result = await liveCheck({ now, dir, why, statePath, read, dryRun });
+  if (!result.checked) return 0;
+
   if (dryRun) {
-    console.log(`[lifedata] live: would append ${appended.length} block(s) to ${path.join(dir, FILE_NAME)}`);
-    for (const b of appended) console.log(b.text);
+    if (!result.ok) {
+      console.error(`[lifedata] live: ${result.reason} — would write nothing`);
+      return 1;
+    }
+    console.log(`[lifedata] live: would append ${result.appended.length} block(s) to ${path.join(dir, FILE_NAME)}`);
+    for (const b of result.appended) console.log(b.text);
     return 0;
   }
-  if (appended?.length) {
-    console.log(`[lifedata] ${stamp()} live: appended ${appended.length} block(s) to ${path.join(dir, FILE_NAME)}`);
-    for (const b of appended) console.log(b.text.split("\n")[0]);
+
+  // Tell the app, so the phone shows what happened. Not configured means the
+  // status line is simply not switched on; that is not a failure.
+  const statusUrl = loadEnv("LIFEDATA_STATUS_URL");
+  const statusToken = loadEnv("LIFEDATA_STATUS_TOKEN");
+  let toldError = null;
+  if (statusUrl && statusToken) {
+    try {
+      await reportStatus({ url: statusUrl, token: statusToken, payload: statusPayload(result, now) });
+    } catch (e) {
+      toldError = reasonOf(e);
+    }
+  }
+
+  if (!result.ok) {
+    const { retryAt } = readState(statePath);
+    const line = failureLine(result.failing, now, retryAt ?? now.getTime() + RETRY_EVERY_MS);
+    console.error(toldError ? `${line} · the app wasn't told either: ${toldError}` : line);
+    return 1;
+  }
+
+  if (result.recovered) console.log(recoveryLine(result.recovered, now));
+  if (result.appended.length) {
+    console.log(
+      `[lifedata] ${localDateTime(now)} live: appended ${result.appended.length} block(s) to ${path.join(dir, FILE_NAME)}`,
+    );
+    for (const b of result.appended) console.log(b.text.split("\n")[0]);
+  }
+
+  // The file is fine but the app could not be told. Said once when it starts
+  // and again when it changes, not every minute; and once when it is over.
+  const state = readState(statePath);
+  const was = state.reportFailing;
+  if (toldError) {
+    if (!was || was.reason !== toldError) {
+      console.error(
+        `[lifedata] ${localDateTime(now)} live: written, but the app could not be told: ${toldError} — the phone shows "esperando a la Mac" until it can`,
+      );
+    }
+    writeState(statePath, {
+      ...state,
+      reportFailing: { since: was?.since ?? now.getTime(), count: (was?.count ?? 0) + 1, reason: toldError },
+    });
+  } else if (was && statusUrl && statusToken) {
+    console.log(
+      `[lifedata] ${localDateTime(now)} live: the app is told again, after ${was.count} failed report${was.count === 1 ? "" : "s"} since ${localTime(new Date(was.since))}`,
+    );
+    delete state.reportFailing;
+    writeState(statePath, state);
   }
   return 0;
 }
