@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Completion counts volume** (weight × reps) for every weighted set. An
+  exercise with no target weight used to be scored on reps alone, so a
+  heavier set with fewer reps read as less work; it is now measured against
+  the weight of the same set last session (or that session's heaviest set).
+  Only with no weight to go on at all does it still count reps.
+
 - **Per-set notes** replace the one note per exercise. Each set in a session
   gets its own optional one-line note, entered with one tap and marked with a
   small icon wherever sets are shown. Notes are for that session only.

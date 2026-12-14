@@ -69,6 +69,15 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
           reps: l.reps,
           timeSeconds: l.timeSeconds,
         })),
+      // Last session's sets, the weight a no-target exercise is measured against.
+      previous: previousLogs
+        .filter((l) => l.exerciseId === e.id)
+        .map((l) => ({
+          setNumber: l.setNumber,
+          weight: l.weight,
+          reps: l.reps,
+          timeSeconds: l.timeSeconds,
+        })),
     })),
   );
 

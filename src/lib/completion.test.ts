@@ -132,3 +132,76 @@ describe("completionOf", () => {
     expect(a.actual + b.actual).toBe(600);
   });
 });
+
+describe("volume when the plan sets no weight", () => {
+  const noTarget = (over: Partial<CompletionExercise> = {}) => ex({ targetWeight: null, ...over });
+  const lastTime = [log(1, 40, 10), log(2, 40, 10), log(3, 40, 10)];
+
+  it("measures against last session's weight for the same set", () => {
+    expect(setWork(noTarget(), log(1, 40, 10), lastTime)).toEqual({ planned: 400, actual: 400 });
+  });
+
+  it("doesn't score a heavier set with fewer reps as less work", () => {
+    // 50 kg × 9 is more work than 40 kg × 10, though it is one rep fewer.
+    const heavier = setWork(noTarget(), log(1, 50, 9), lastTime)!;
+    expect(heavier).toEqual({ planned: 400, actual: 450 });
+    expect(heavier.actual).toBeGreaterThan(heavier.planned);
+  });
+
+  it("does score a lighter set with the same reps as less work", () => {
+    expect(setWork(noTarget(), log(1, 30, 10), lastTime)).toEqual({ planned: 400, actual: 300 });
+  });
+
+  it("uses last session's heaviest set for a set that didn't exist last time", () => {
+    const prev = [log(1, 40, 10), log(2, 45, 8)];
+    expect(setWork(noTarget({ sets: 4 }), log(4, 45, 10), prev, 4)).toEqual({
+      planned: 450,
+      actual: 450,
+    });
+  });
+
+  it("assumes last time's weight when today's set recorded none", () => {
+    expect(setWork(noTarget(), log(1, null, 8), lastTime)).toEqual({ planned: 400, actual: 320 });
+  });
+
+  it("falls back to reps when there is no weight to go on at all", () => {
+    expect(setWork(noTarget(), log(1, 20, 10), [])).toEqual({ planned: 10, actual: 10 });
+    expect(setWork(noTarget(), log(1, 20, 10), [log(1, null, 12)])).toEqual({
+      planned: 10,
+      actual: 10,
+    });
+  });
+
+  it("still prefers the plan's target weight over last time's", () => {
+    expect(setWork(ex({ targetWeight: 50 }), log(1, 50, 10), lastTime)).toEqual({
+      planned: 500,
+      actual: 500,
+    });
+  });
+
+  it("turns a reps-only 102% into the drop it really was", () => {
+    // Same exercise, no target weight. Last time 3 × 10 @ 40 kg. Today he
+    // squeezed out an extra rep on the last two sets but at 30 kg — reps say
+    // 107%, the work says 80%.
+    const today = [log(1, 30, 10), log(2, 30, 11), log(3, 30, 11)];
+    const reps = completionOf([{ exercise: noTarget(), logs: today }]);
+    expect(reps.percent).toBe(107);
+    const volume = completionOf([{ exercise: noTarget(), logs: today, previous: lastTime }]);
+    expect(volume.percent).toBe(80);
+  });
+
+  it("goes above 100 for heavier sets with fewer reps", () => {
+    const today = [log(1, 50, 9), log(2, 50, 9), log(3, 50, 8)];
+    const r = completionOf([{ exercise: noTarget(), logs: today, previous: lastTime }]);
+    expect(r.percent).toBe(108); // 1300 / 1200
+    expect(r.abovePlan).toBe(true);
+  });
+
+  it("still counts a skipped set as planned work not done", () => {
+    const r = completionOf([
+      { exercise: noTarget(), logs: [log(1, 40, 10), log(2, 40, 10)], previous: lastTime },
+    ]);
+    expect(r.percent).toBe(67);
+    expect(r.skippedSets).toBe(1);
+  });
+});

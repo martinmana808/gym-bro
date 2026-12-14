@@ -6,10 +6,14 @@
 // isolation, and beating your targets pushes the figure past 100% — which is
 // the signal that the plan has gone stale and wants raising.
 //
-// Everything is compared like with like. An exercise with no weight target is
-// scored on reps alone (logging 20 kg against no target would otherwise read
-// as 2000%), a timed exercise on seconds, and a set to failure not at all —
-// there is no target to fall short of.
+// Everything is compared like with like, and a weighted set is always volume —
+// weight × reps — so a heavier set with fewer reps is not scored as less work.
+// The weight a set is measured against is the plan's target weight, or, when
+// the plan has none, the weight that set was done at last session (what the
+// runner pre-fills). Only with neither is a set scored on reps alone: logging
+// 20 kg against nothing would otherwise read as 2000%. A timed exercise is
+// scored on seconds, and a set to failure not at all — there is no target to
+// fall short of.
 
 import { targetReps, type SeedExercise } from "./setSeed";
 
@@ -34,12 +38,31 @@ export type Completion = {
 };
 
 /**
+ * The weight a set with no target weight is measured against: the same set
+ * last session, or — for a set that didn't exist last time — the heaviest set
+ * of that exercise last session. Null when there is nothing to go on.
+ */
+export function referenceWeight(
+  setNumber: number,
+  previous: readonly CompletionLog[] | undefined,
+): number | null {
+  if (!previous?.length) return null;
+  const same = previous.find((l) => l.setNumber === setNumber)?.weight;
+  if (same != null && same > 0) return same;
+  const weights = previous.map((l) => l.weight ?? 0).filter((w) => w > 0);
+  return weights.length ? Math.max(...weights) : null;
+}
+
+/**
  * Planned vs actual work for one set, or null when the set can't be scored.
- * `log` is undefined for a set that was never logged.
+ * `log` is undefined for a set that was never logged. `previous` is last
+ * session's logs for the same exercise, used only when the plan sets no weight.
  */
 export function setWork(
   exercise: CompletionExercise,
   log: CompletionLog | undefined,
+  previous?: readonly CompletionLog[],
+  setNumber: number = log?.setNumber ?? 1,
 ): { planned: number; actual: number } | null {
   if (exercise.measurement === "time") {
     const target = exercise.timeSeconds;
@@ -50,32 +73,41 @@ export function setWork(
   const reps = targetReps(exercise);
   if (reps == null || reps <= 0) return null; // to failure, or no target set
 
-  if (exercise.targetWeight == null) {
+  const target =
+    exercise.targetWeight != null && exercise.targetWeight > 0
+      ? exercise.targetWeight
+      : referenceWeight(setNumber, previous);
+  if (target == null) {
     return { planned: reps, actual: log?.reps ?? 0 };
   }
   // A set logged without a weight still recorded its reps; assume the weight
-  // asked for rather than scoring the whole set as nothing.
-  const weight = log ? (log.weight ?? exercise.targetWeight) : 0;
+  // it was measured against rather than scoring the whole set as nothing.
+  const weight = log ? (log.weight ?? target) : 0;
   return {
-    planned: exercise.targetWeight * reps,
+    planned: target * reps,
     actual: weight * (log?.reps ?? 0),
   };
 }
 
 /** Roll a session's exercises up into one completion figure. */
 export function completionOf(
-  items: { exercise: CompletionExercise; logs: CompletionLog[] }[],
+  items: {
+    exercise: CompletionExercise;
+    logs: CompletionLog[];
+    /** Last session's logs for this exercise, for exercises with no target weight. */
+    previous?: CompletionLog[];
+  }[],
 ): Completion {
   let planned = 0;
   let actual = 0;
   let scoredSets = 0;
   let skippedSets = 0;
 
-  for (const { exercise, logs } of items) {
+  for (const { exercise, logs, previous } of items) {
     const bySet = new Map(logs.map((l) => [l.setNumber, l]));
     for (let n = 1; n <= exercise.sets; n++) {
       const log = bySet.get(n);
-      const work = setWork(exercise, log);
+      const work = setWork(exercise, log, previous, n);
       if (!work) continue;
       planned += work.planned;
       actual += work.actual;

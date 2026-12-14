@@ -631,7 +631,7 @@ export async function getActiveSession(userId: string): Promise<ActiveSessionSum
  * an exercise show up at all.
  */
 async function completionBySession(
-  sessions: { id: string; variationId: string }[],
+  sessions: { id: string; variationId: string; userId: string; startedAt: Date }[],
 ): Promise<Map<string, Completion>> {
   const out = new Map<string, Completion>();
   if (!sessions.length) return out;
@@ -641,14 +641,28 @@ async function completionBySession(
   const exercises = await db.query.exercises.findMany({
     where: inArray(schema.exercises.variationId, variationIds),
   });
+
+  // The session before each one, same week's cell and same person: its weights
+  // are what an exercise with no target weight is measured against.
+  const siblings = await db.query.sessions.findMany({
+    where: inArray(schema.sessions.variationId, variationIds),
+    orderBy: desc(schema.sessions.startedAt),
+  });
+  const previousOf = new Map<string, string>();
+  for (const s of sessions) {
+    const prev = siblings.find(
+      (o) =>
+        o.variationId === s.variationId &&
+        o.userId === s.userId &&
+        o.finishedAt &&
+        o.startedAt < s.startedAt,
+    );
+    if (prev) previousOf.set(s.id, prev.id);
+  }
+
+  const wanted = [...new Set([...sessions.map((s) => s.id), ...previousOf.values()])];
   const logs = await db.query.setLogs.findMany({
-    where: and(
-      inArray(
-        schema.setLogs.sessionId,
-        sessions.map((s) => s.id),
-      ),
-      realLogsOnly,
-    ),
+    where: and(inArray(schema.setLogs.sessionId, wanted), realLogsOnly),
   });
 
   const exByVariation = new Map<string, Exercise[]>();
@@ -658,18 +672,21 @@ async function completionBySession(
     else exByVariation.set(e.variationId, [e]);
   }
 
+  const toLog = (l: SetLog) => ({
+    setNumber: l.setNumber,
+    weight: l.weight,
+    reps: l.reps,
+    timeSeconds: l.timeSeconds,
+  });
+
   for (const s of sessions) {
     const mine = logs.filter((l) => l.sessionId === s.id);
+    const prevId = previousOf.get(s.id);
+    const before = prevId ? logs.filter((l) => l.sessionId === prevId) : [];
     const items = (exByVariation.get(s.variationId) ?? []).map((e) => ({
       exercise: e as CompletionExercise,
-      logs: mine
-        .filter((l) => l.exerciseId === e.id)
-        .map((l) => ({
-          setNumber: l.setNumber,
-          weight: l.weight,
-          reps: l.reps,
-          timeSeconds: l.timeSeconds,
-        })),
+      logs: mine.filter((l) => l.exerciseId === e.id).map(toLog),
+      previous: before.filter((l) => l.exerciseId === e.id).map(toLog),
     }));
     out.set(s.id, completionOf(items));
   }
