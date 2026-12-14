@@ -92,9 +92,10 @@ sign-in is offered there.
 
 ## Life data
 
-A daily job writes one block per training day to `Gym-bro.md` in Martin's
-Google Drive folder *Life data*, where every app he uses writes its own file
-and a Claude session reads the folder to say how his week went.
+A job on the Mac writes one block per training day to `Gym-bro.md` in
+Martin's Google Drive folder *Life data*, where every app he uses writes its
+own file and a Claude session reads the folder to say how his week went. The
+block is written as soon as he taps **Finish**, not the next morning.
 
 A summary line on top, then everything the app holds for that day underneath.
 
@@ -127,13 +128,31 @@ format the whole *Life data* folder uses.
   own word for the group, so nothing is translated or guessed. An exercise
   under no divider shows up as `unmapped: <name>`; give it one.
 - A day runs 04:00–03:59 Buenos Aires, so a workout at 01:00 belongs to the
-  day before. The job runs at **04:05**, writes yesterday, and re-checks the
-  7 days before it — if a day's data has changed since, it appends a fresh
-  block rather than editing the old one. The file is append-only; the last
-  block for a date is the true one.
-- `launchctl` job `com.martinmana.gym-bro.lifedata`, logging to
-  `~/Library/Logs/gym-bro-lifedata.log`. Drive for desktop syncs the file up,
-  so there is no Drive API and no credential.
+  day before. The file is append-only; the last block for a date is the true
+  one. If a day's data changes, a fresh block is appended rather than the old
+  one edited.
+- **As he finishes** (`lifedata.mjs --live`, run by launchd every minute):
+  the database is asked every 30 minutes; once it shows a session under way
+  (something logged in the last 3 hours), every minute, so the block lands
+  about a minute after Finish. A session still under way is never written.
+  Most runs only read `~/Library/Application Support/gym-bro/lifedata.json`
+  and stop, so the database can sleep between checks.
+- **A second session the same day** appends a fresh block for that date with
+  `sessions: 2` on the summary line (totals of both) and a `session 1` /
+  `session 2` line each with its own `at:` and `ended:`. The first block stays
+  in the file and the first session is in the new one too, so nothing is lost.
+- **No signal at the gym**: the phone keeps the finish in its outbox and
+  uploads it when it has signal; the next check writes it. **No connection on
+  the Mac**: the check logs why and tries again 5 minutes later.
+- **Nightly**: the first run after 04:05 also re-checks the 8 closed days, as
+  the old 04:05 job did. A closed day keeps an unfinished session
+  (`status: unfinished`); the day still open shows finished sessions only.
+- `launchctl` job `com.martinmana.gym-bro.lifedata`
+  (`scripts/com.martinmana.gym-bro.lifedata.plist`), logging to
+  `~/Library/Logs/gym-bro-lifedata.log` — only what it wrote and what failed.
+  Drive for desktop syncs the file up, so there is no Drive API and no
+  credential. `npm run lifedata -- --live --dry-run` shows what a check would
+  write now, without writing.
 - The connection string lives in `.env.lifedata` as `LIFEDATA_DATABASE_URL`.
   **Not** `DATABASE_URL`: `src/db/index.ts` switches to that Postgres the
   moment the variable exists, and `npm run dev` would then be editing

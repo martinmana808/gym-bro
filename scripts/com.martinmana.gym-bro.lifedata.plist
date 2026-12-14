@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Replaces the 04:05-only job of the same label. Every minute it runs
+  `lifedata.sh --live`, which writes a workout's block to Life data/Gym-bro.md
+  as soon as it is finished and still does the nightly re-check after 04:05.
+  Most runs only read a small state file and stop; see scripts/lifedata.mjs.
+
+  Install (from the main folder, once this branch is merged):
+    cp scripts/com.martinmana.gym-bro.lifedata.plist ~/Library/LaunchAgents/
+    launchctl bootout gui/$(id -u)/com.martinmana.gym-bro.lifedata
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.martinmana.gym-bro.lifedata.plist
+-->
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.martinmana.gym-bro.lifedata</string>
@@ -7,13 +18,10 @@
   <array>
     <string>/bin/bash</string>
     <string>/Users/martinmana/Documents/Projects/gym-bro/scripts/lifedata.sh</string>
+    <string>--live</string>
   </array>
-  <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key><integer>4</integer>
-    <key>Minute</key><integer>5</integer>
-  </dict>
-  <key>RunAtLoad</key><false/>
+  <key>StartInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>/Users/martinmana/Library/Logs/gym-bro-lifedata.log</string>
   <key>StandardErrorPath</key><string>/Users/martinmana/Library/Logs/gym-bro-lifedata.log</string>
 </dict>
