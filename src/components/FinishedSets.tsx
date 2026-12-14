@@ -2,9 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { logSet } from "@/app/actions";
+import { logSet, saveSetNote } from "@/app/actions";
 import { NumberSelect } from "@/components/NumberSelect";
 import { SetGrid } from "@/components/SetGrid";
+import { NoteIcon } from "@/components/SetNoteField";
+import {
+  cleanSetNote,
+  SET_NOTE_MAX,
+  setNotesMap,
+  withSetNote,
+  type SetNoteEntry,
+} from "@/lib/setNotes";
 import {
   blockLabel,
   formatLoggedSet,
@@ -19,17 +27,19 @@ export function FinishedSets({
   sessionId,
   blocks,
   initialEntries,
-  notes,
+  initialNotes,
 }: {
   sessionId: string;
   blocks: RunnerBlock[];
   initialEntries: SetEntry[];
-  notes: { exerciseId: string; note: string }[];
+  initialNotes: SetNoteEntry[];
 }) {
   const router = useRouter();
   const [entries, setEntries] = useState<Map<string, SetEntry>>(
     () => new Map(initialEntries.map((e) => [cellKey(e.exerciseId, e.setNumber), e])),
   );
+  // exerciseId#setNumber → note
+  const [notes, setNotes] = useState(() => setNotesMap(initialNotes));
   const [editing, setEditing] = useState<{ exercise: RunnerExercise; setNumber: number } | null>(
     null,
   );
@@ -53,6 +63,7 @@ export function FinishedSets({
         <SetGrid
           blocks={blocks}
           entries={[...entries.values()]}
+          noteKeys={notes}
           onCellTap={(exerciseId, setNumber) => {
             const exercise = exercises.find((e) => e.id === exerciseId);
             if (exercise) setEditing({ exercise, setNumber });
@@ -69,9 +80,12 @@ export function FinishedSets({
                 sets: [...entries.values()]
                   .filter((l) => l.exerciseId === e.id)
                   .sort((a, b) => a.setNumber - b.setNumber),
-                note: notes.find((n) => n.exerciseId === e.id)?.note,
+                notes: [...notes]
+                  .filter(([key]) => key.startsWith(`${e.id}#`))
+                  .map(([key, note]) => ({ setNumber: Number(key.split("#")[1]), note }))
+                  .sort((a, b) => a.setNumber - b.setNumber),
               }))
-              .filter((r) => r.sets.length || r.note);
+              .filter((r) => r.sets.length || r.notes.length);
             if (!rows.length) return null;
             const grouped = block.exercises.length > 1;
             return (
@@ -90,10 +104,27 @@ export function FinishedSets({
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="font-medium">{r.exercise.name}</span>
                         <span className="whitespace-nowrap text-sm metric text-ink">
-                          {r.sets.map((l) => formatLoggedSet(l, r.exercise.weightUnit)).join(" · ")}
+                          {r.sets.map((l, i) => (
+                            <span key={l.setNumber}>
+                              {i > 0 && " · "}
+                              {formatLoggedSet(l, r.exercise.weightUnit)}
+                              {notes.has(cellKey(r.exercise.id, l.setNumber)) && (
+                                <NoteIcon className="ml-0.5 align-super !h-2 !w-2" />
+                              )}
+                            </span>
+                          ))}
                         </span>
                       </div>
-                      {r.note && <p className="mt-0.5 text-sm text-ink/60">{r.note}</p>}
+                      {r.notes.map((n) => (
+                        <p
+                          key={n.setNumber}
+                          className="mt-0.5 flex items-baseline gap-1.5 text-sm text-ink/60"
+                        >
+                          <NoteIcon className="self-center" />
+                          <span className="metric">Set {n.setNumber}</span>
+                          <span className="min-w-0 break-words text-ink">{n.note}</span>
+                        </p>
+                      ))}
                     </div>
                   ))}
                 </div>
@@ -112,12 +143,23 @@ export function FinishedSets({
           exercise={editing.exercise}
           setNumber={editing.setNumber}
           entry={entries.get(cellKey(editing.exercise.id, editing.setNumber)) ?? null}
+          note={notes.get(cellKey(editing.exercise.id, editing.setNumber)) ?? ""}
           onClose={() => setEditing(null)}
-          onSave={async (entry) => {
+          onSave={async (entry, note) => {
             setError(null);
             try {
               await logSet({ sessionId, ...entry });
               setEntries((m) => new Map(m).set(cellKey(entry.exerciseId, entry.setNumber), entry));
+              const key = cellKey(entry.exerciseId, entry.setNumber);
+              if (cleanSetNote(note) !== (notes.get(key) ?? "")) {
+                await saveSetNote({
+                  sessionId,
+                  exerciseId: entry.exerciseId,
+                  setNumber: entry.setNumber,
+                  note,
+                });
+                setNotes((m) => withSetNote(m, entry.exerciseId, entry.setNumber, note));
+              }
               setEditing(null);
               router.refresh();
             } catch {
@@ -134,15 +176,18 @@ function SetEditor({
   exercise,
   setNumber,
   entry,
+  note: initialNote,
   onClose,
   onSave,
 }: {
   exercise: RunnerExercise;
   setNumber: number;
   entry: SetEntry | null;
+  note: string;
   onClose: () => void;
-  onSave: (entry: SetEntry) => void;
+  onSave: (entry: SetEntry, note: string) => void;
 }) {
+  const [note, setNote] = useState(initialNote);
   const isTime = exercise.measurement === "time";
   const [weight, setWeight] = useState(`${entry?.weight ?? ""}`);
   const [reps, setReps] = useState(`${entry?.reps ?? ""}`);
@@ -184,6 +229,16 @@ function SetEditor({
               <NumberSelect value={reps} onChange={setReps} min={0} max={60} step={1} />
             </label>
           )}
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm text-ink/60">Note (optional)</span>
+            <input
+              className="field w-full px-3.5 py-2.5 text-sm"
+              value={note}
+              maxLength={SET_NOTE_MAX}
+              placeholder="e.g. incline, it was hard"
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
         </div>
         <button
           onClick={() =>
@@ -196,7 +251,7 @@ function SetEditor({
               // Keep "OK" across an unrelated edit (e.g. fixing the weight), but drop it
               // if the user deliberately typed a different rep count.
               hitTarget: !!entry?.hitTarget && reps !== "" && Number(reps) === entry.reps,
-            })
+            }, note)
           }
           className="btn btn-primary mt-4 w-full py-3.5"
         >

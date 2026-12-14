@@ -220,19 +220,34 @@ export function targetOf(e) {
 export const load = (weight, unit) =>
   weight == null ? null : unit === "kg" ? `${trim(weight)}kg` : `${trim(weight)} ${unit}`;
 
+/** One line, so a note can't break the one-line-per-fact shape of the file. */
+const oneLine = (text) => text.trim().replace(/\s*\n\s*/g, " ");
+
+/** setNumber → that set's note, for the notes that say something. */
+const notesByNumber = (e) =>
+  new Map(
+    (e.notes_ ?? [])
+      .filter((n) => n.note?.trim())
+      .map((n) => [n.setNumber, oneLine(n.note)]),
+  );
+
 /**
  * One line per set: the row as it is, nothing derived. The reps are always the
  * number he logged; `target hit` is the app's own flag on top of it, the one
- * the History screen draws as "OK".
+ * the History screen draws as "OK". A set he wrote a note on carries it at
+ * the end of that set's line — "incline", "it was hard" — because the note is
+ * about that set, not the exercise.
  */
 export function setLines(e) {
   const byNumber = new Map((e.sets_ ?? []).map((l) => [l.setNumber, l]));
-  const highest = Math.max(e.sets, ...[...byNumber.keys()], 0);
+  const notes = notesByNumber(e);
+  const highest = Math.max(e.sets, ...[...byNumber.keys()], ...[...notes.keys()], 0);
   const lines = [];
+  const withNote = (n, line) => (notes.has(n) ? `${line}${SEP}note: ${notes.get(n)}` : line);
   for (let n = 1; n <= highest; n++) {
     const l = byNumber.get(n);
     if (!l) {
-      lines.push(`set ${n}${SEP}not logged`);
+      lines.push(withNote(n, `set ${n}${SEP}not logged`));
       continue;
     }
     const parts = [`set ${n}`];
@@ -241,9 +256,11 @@ export function setLines(e) {
     parts.push(l.skipped ? "skipped" : weight ? `${weight} × ${effort}` : effort);
     if (!l.skipped && l.hitTarget) parts.push("target hit");
     if (l.loggedAt) parts.push(localTime(l.loggedAt));
-    lines.push(parts.join(SEP));
+    lines.push(withNote(n, parts.join(SEP)));
   }
-  if (e.note) lines.push(`note: ${e.note}`);
+  // A per-exercise note, from before notes were per set. Only read when the
+  // database hasn't had the migration that moved those notes onto set 1.
+  if (e.note) lines.push(`note: ${oneLine(e.note)}`);
   return lines;
 }
 
@@ -264,7 +281,16 @@ export function skipLines(exercises) {
     const missing = e.sets - e.logged;
     if (missing <= 0) continue;
     if (e.logged === 0) {
-      lines.push(`skipped exercise: ${e.name} (${e.sets} ${e.sets === 1 ? "set" : "sets"})`);
+      // No set lines follow a dropped exercise, so its notes ride on this one —
+      // "machine taken" is often exactly why it was dropped.
+      const notes = [...notesByNumber(e)]
+        .sort(([a], [b]) => a - b)
+        .map(([n, note]) => `set ${n} note: ${note}`);
+      lines.push(
+        [`skipped exercise: ${e.name} (${e.sets} ${e.sets === 1 ? "set" : "sets"})`, ...notes].join(
+          SEP,
+        ),
+      );
     } else {
       lines.push(`skipped sets: ${e.name} ${missing} of ${e.sets}`);
     }
@@ -474,12 +500,21 @@ async function readDays(sql, dates) {
        order by s.started_at`;
     if (!rows.length) return { user, byDate: new Map() };
 
+    // This runs against production on its own schedule, which can be ahead of
+    // the migration that added per-set notes. Ask rather than fail.
+    const [{ has_set_notes: hasSetNotes }] =
+      await sql`select to_regclass('public.set_notes') is not null as has_set_notes`;
+
     const perExercise = await sql`
       select s.id as session_id, e.id as exercise_id, e.name, e.sets, e.weight_unit,
              e.section_name, e.measurement, e.rep_scheme, e.reps_min, e.reps_max,
              e.time_seconds as plan_time_seconds, e.target_weight,
-             (select n.note from session_notes n
-               where n.session_id = s.id and n.exercise_id = e.id) as note,
+             ${
+               hasSetNotes
+                 ? sql`null::text`
+                 : sql`(select n.note from session_notes n
+                         where n.session_id = s.id and n.exercise_id = e.id)`
+             } as note,
              count(l.id)::int as logged,
              coalesce(sum(l.reps), 0)::int as reps,
              coalesce(sum(case when e.weight_unit = 'kg'
@@ -502,6 +537,16 @@ async function readDays(sql, dates) {
         from set_logs l
        where l.session_id in ${sql(rows.map((r) => r.id))}
        order by l.session_id, l.exercise_id, l.set_number`;
+
+    // Per-set notes. Empty on a database from before they existed, whose
+    // per-exercise notes are read above instead.
+    const perSetNote = hasSetNotes
+      ? await sql`
+          select n.session_id, n.exercise_id, n.set_number, n.note
+            from set_notes n
+           where n.session_id in ${sql(rows.map((r) => r.id))}
+           order by n.session_id, n.exercise_id, n.set_number`
+      : [];
 
     const byDate = new Map();
     for (const r of rows) {
@@ -552,6 +597,9 @@ async function readDays(sql, dates) {
                 skipped: l.skipped,
                 loggedAt: l.created_at,
               })),
+            notes_: perSetNote
+              .filter((n) => n.session_id === r.id && n.exercise_id === e.exercise_id)
+              .map((n) => ({ setNumber: n.set_number, note: n.note })),
           })),
       };
       if (!byDate.has(date)) byDate.set(date, []);

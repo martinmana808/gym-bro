@@ -16,6 +16,12 @@ what you planned, session by session.
 - **Session runner** — start a workout, log weight × reps (or seconds) per set,
   see your target and what you lifted last session, finish to stamp the total
   workout duration. Interrupted sessions can be resumed.
+- **Per-set notes** — tap "+ Note" on any set for one optional line about
+  that set only: "incline" when the flat bench was taken, "it was hard" on the
+  last one. Sets with a note carry a small note icon in the all-sets grid and
+  in History. Notes belong to that session and never carry into the next one.
+  They go through the offline outbox like a set, and show at the end of their
+  set's line in the Life data `Gym-bro.md` export.
 - **Session note** — on the way out of a workout, one free-text note about the
   whole day: "20min cardio", "two extra chest exercises". It travels with the
   finish, so a session finished with no signal keeps it, and it can be changed

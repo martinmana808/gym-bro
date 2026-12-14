@@ -19,6 +19,8 @@ import {
 } from "@/lib/workout";
 import { NumberSelect } from "@/components/NumberSelect";
 import { SetGrid } from "@/components/SetGrid";
+import { SetNoteField } from "@/components/SetNoteField";
+import { setNotesMap, withSetNote, type SetNoteEntry } from "@/lib/setNotes";
 import { useWakeLock } from "@/lib/useWakeLock";
 import { audioArmed, primeAudio, restAlert } from "@/lib/restAlert";
 import { seedForStep } from "@/lib/setSeed";
@@ -68,7 +70,8 @@ export function SessionRunner({
   /** Sets already marked "not doing this today", as exerciseId#setNumber. */
   initialSkippedKeys: string[];
   previousLogs: LogEntry[];
-  initialNotes: { exerciseId: string; note: string }[];
+  /** This session's per-set notes. Never last session's: a note is about that day. */
+  initialNotes: SetNoteEntry[];
   initialSessionNote: string;
 }) {
   const router = useRouter();
@@ -81,9 +84,8 @@ export function SessionRunner({
   const [logs, setLogs] = useState<Map<string, LogEntry>>(
     () => new Map(initialLogs.map((l) => [logKey(l.exerciseId, l.setNumber), l])),
   );
-  const [notes, setNotes] = useState<Map<string, string>>(
-    () => new Map(initialNotes.map((n) => [n.exerciseId, n.note])),
-  );
+  // exerciseId#setNumber → that set's note.
+  const [notes, setNotes] = useState<Map<string, string>>(() => setNotesMap(initialNotes));
   // The note about the whole day — cardio, an extra exercise, how it went.
   // Asked for on the way out, and it travels with the finish so a workout
   // finished with no signal keeps it.
@@ -496,6 +498,7 @@ export function SessionRunner({
             blocks={blocks}
             entries={[...logs.values()]}
             skippedKeys={skipped}
+            noteKeys={notes}
             activeKey={stepKey}
             onCellTap={(exerciseId, setNumber) => {
               const i = setSteps.findIndex(
@@ -610,12 +613,18 @@ export function SessionRunner({
               skippedIds={droppedExerciseIds}
             />
 
-            <TodayNote
-              key={step.exercise.id}
-              initial={notes.get(step.exercise.id) ?? ""}
+            <SetNoteField
+              key={stepKey}
+              className="mt-3"
+              setNumber={step.setNumber}
+              initial={notes.get(stepKey!) ?? ""}
               onSave={(value) => {
-                setNotes((m) => new Map(m).set(step.exercise.id, value));
-                send({ kind: "note", sessionId, exerciseId: step.exercise.id, note: value });
+                const { id: exerciseId } = step.exercise;
+                const { setNumber } = step;
+                setNotes((m) => withSetNote(m, exerciseId, setNumber, value));
+                // Through the outbox like a set, so a note typed with no
+                // signal is kept and uploaded later.
+                send({ kind: "note", sessionId, exerciseId, setNumber, note: value });
               }}
             />
           </div>
@@ -855,37 +864,6 @@ function FinishingScreen({
       </p>
       <SyncLine sync={sync} onRetry={onRetry} />
     </div>
-  );
-}
-
-function TodayNote({
-  initial,
-  onSave,
-}: {
-  initial: string;
-  onSave: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(initial !== "");
-  const [value, setValue] = useState(initial);
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-3 text-left text-sm text-ink/60 transition hover:text-ink"
-      >
-        + Add note for today
-      </button>
-    );
-  }
-  return (
-    <input
-      className="field mt-3 w-full px-3.5 py-2.5 text-sm"
-      value={value}
-      placeholder="Note for today (e.g. felt weak, machine taken)"
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={() => onSave(value)}
-    />
   );
 }
 

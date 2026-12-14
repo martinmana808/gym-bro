@@ -126,7 +126,9 @@ export const setLogs = pgTable(
   (t) => [uniqueIndex("set_logs_unique_set").on(t.sessionId, t.exerciseId, t.setNumber)],
 );
 
-// One optional free-text note per exercise per session ("felt weak", "machine taken").
+// LEGACY: one note per exercise per session. Superseded by `set_notes`; the
+// 0008 migration copied every row onto set 1 of the same exercise. Nothing
+// writes here any more, and the table is kept only so no note can be lost.
 export const sessionNotes = pgTable(
   "session_notes",
   {
@@ -140,6 +142,27 @@ export const sessionNotes = pgTable(
     note: text("note").notNull(),
   },
   (t) => [uniqueIndex("session_notes_unique").on(t.sessionId, t.exerciseId)],
+);
+
+// One optional one-line note per set, for this session only: "incline" (the
+// flat bench was taken), "it was hard". Its own table rather than a column on
+// set_logs, so a note can be written before the set is logged and survives a
+// skip being undone (which deletes the skipped row). It never seeds the next
+// session — a note is about that day's set, not about the exercise.
+export const setNotes = pgTable(
+  "set_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    setNumber: integer("set_number").notNull(),
+    note: text("note").notNull(),
+  },
+  (t) => [uniqueIndex("set_notes_unique_set").on(t.sessionId, t.exerciseId, t.setNumber)],
 );
 
 // One row per installed device that opted into push. `endpoint` is the push
@@ -176,6 +199,7 @@ export type Exercise = typeof exercises.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type SetLog = typeof setLogs.$inferSelect;
 export type SessionNote = typeof sessionNotes.$inferSelect;
+export type SetNote = typeof setNotes.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type RestAlert = typeof restAlerts.$inferSelect;
 

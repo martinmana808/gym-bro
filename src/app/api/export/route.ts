@@ -45,8 +45,8 @@ export async function GET() {
       })
     : [];
   const notes = sessionIds.length
-    ? await db.query.sessionNotes.findMany({
-        where: inArray(schema.sessionNotes.sessionId, sessionIds),
+    ? await db.query.setNotes.findMany({
+        where: inArray(schema.setNotes.sessionId, sessionIds),
       })
     : [];
 
@@ -54,9 +54,11 @@ export async function GET() {
   const variationById = new Map(variations.map((v) => [v.id, v]));
   const exerciseById = new Map(exercises.map((e) => [e.id, e]));
   const sessionById = new Map(sessions.map((s) => [s.id, s]));
-  const noteByKey = new Map(notes.map((n) => [`${n.sessionId}#${n.exerciseId}`, n.note]));
+  const noteByKey = new Map(
+    notes.map((n) => [`${n.sessionId}#${n.exerciseId}#${n.setNumber}`, n.note]),
+  );
 
-  const header = "workout,exercise,date,set,weight,unit,reps,seconds,exercise_note,session_note";
+  const header = "workout,exercise,date,set,weight,unit,reps,seconds,exercise_note,set_note";
   const rows = logs.map((l) => {
     const exercise = exerciseById.get(l.exerciseId);
     const s = sessionById.get(l.sessionId);
@@ -73,7 +75,7 @@ export async function GET() {
       l.reps,
       l.timeSeconds,
       exercise?.note ?? "",
-      noteByKey.get(`${l.sessionId}#${l.exerciseId}`) ?? "",
+      noteByKey.get(`${l.sessionId}#${l.exerciseId}#${l.setNumber}`) ?? "",
     ]
       .map(csvCell)
       .join(",");

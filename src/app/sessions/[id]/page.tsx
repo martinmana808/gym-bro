@@ -46,7 +46,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         initialLogs={logs.map(toEntry)}
         initialSkippedKeys={skippedKeys}
         previousLogs={previousLogs.map(toEntry)}
-        initialNotes={notes.map((n) => ({ exerciseId: n.exerciseId, note: n.note }))}
+        initialNotes={notes.map((n) => ({ exerciseId: n.exerciseId, setNumber: n.setNumber, note: n.note }))}
         initialSessionNote={session.note ?? ""}
       />
     );
@@ -108,7 +108,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         sessionId={session.id}
         blocks={structure.blocks.map((b) => ({ id: b.id, exercises: b.exercises }))}
         initialEntries={logs.map(toEntry)}
-        notes={notes.map((n) => ({ exerciseId: n.exerciseId, note: n.note }))}
+        initialNotes={notes.map((n) => ({ exerciseId: n.exerciseId, setNumber: n.setNumber, note: n.note }))}
       />
 
       <form action={deleteSession.bind(null, session.id)} className="mt-auto pt-4 text-center">

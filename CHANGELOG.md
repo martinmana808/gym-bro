@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Per-set notes** replace the one note per exercise. Each set in a session
+  gets its own optional one-line note, entered with one tap and marked with a
+  small icon wherever sets are shown. Notes are for that session only.
+  Migration `0008_per_set_notes` copies every existing per-exercise note onto
+  set 1 of the same exercise; the old `session_notes` table is kept untouched.
+  Notes queued offline by an older build still upload, onto set 1. The CSV
+  export's last column is now `set_note`, and `Gym-bro.md` puts each note on
+  its own set's line.
+
 ## v1.0.0 — 2026-08-13
 
 First version used for real training, day in and day out.

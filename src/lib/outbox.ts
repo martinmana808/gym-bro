@@ -27,7 +27,18 @@ export type OutboxOp =
     }
   | { kind: "skip"; sessionId: string; sets: { exerciseId: string; setNumber: number }[] }
   | { kind: "unskip"; sessionId: string; exerciseId?: string }
-  | { kind: "note"; sessionId: string; exerciseId: string; note: string }
+  | {
+      kind: "note";
+      sessionId: string;
+      exerciseId: string;
+      /**
+       * The set the note is about. Absent only on ops queued by a build from
+       * before per-set notes, when a note was about the whole exercise: those
+       * land on set 1, the same place the migration put the old notes.
+       */
+      setNumber?: number;
+      note: string;
+    }
   | { kind: "finish"; sessionId: string; finishedAtMs: number; note?: string | null };
 
 export type OutboxEntry = {
@@ -50,6 +61,9 @@ export const COMPLAIN_AFTER = 5;
 const setKey = (sessionId: string, exerciseId: string, setNumber: number) =>
   `${sessionId}#${exerciseId}#${setNumber}`;
 
+/** Which set a `note` op is about — set 1 for a note queued before per-set notes. */
+export const noteSetNumber = (op: { setNumber?: number }) => op.setNumber ?? 1;
+
 /**
  * Add a write to the back of the queue.
  *
@@ -60,7 +74,7 @@ const setKey = (sessionId: string, exerciseId: string, setNumber: number) =>
  *    column, so the earlier is dead weight. Anything in between (a skip, say)
  *    stays put, because a skip against an already-logged row does nothing and
  *    against a missing one gets overwritten a moment later. Same end state.
- *  - a `note` for the same exercise, and a `finish` for the same session: both
+ *  - a `note` for the same set, and a `finish` for the same session: both
  *    whole-value upserts, same reasoning. The session note rides on `finish`,
  *    so it is overwritten with it rather than racing it.
  *  - pending `skip`s swept away by an `unskip` that covers them. Undoing a skip
@@ -85,8 +99,8 @@ export function enqueue(
       (e) =>
         !(
           e.op.kind === "note" &&
-          e.op.sessionId === op.sessionId &&
-          e.op.exerciseId === op.exerciseId
+          setKey(e.op.sessionId, e.op.exerciseId, noteSetNumber(e.op)) ===
+            setKey(op.sessionId, op.exerciseId, noteSetNumber(op))
         ),
     );
   } else if (op.kind === "finish") {
@@ -140,7 +154,12 @@ const isOp = (v: unknown): v is OutboxOp => {
     case "unskip":
       return o.exerciseId === undefined || typeof o.exerciseId === "string";
     case "note":
-      return typeof o.exerciseId === "string" && typeof o.note === "string";
+      return (
+        typeof o.exerciseId === "string" &&
+        typeof o.note === "string" &&
+        (o.setNumber === undefined ||
+          (typeof o.setNumber === "number" && Number.isInteger(o.setNumber) && o.setNumber >= 1))
+      );
     case "finish":
       return (
         typeof o.finishedAtMs === "number" &&

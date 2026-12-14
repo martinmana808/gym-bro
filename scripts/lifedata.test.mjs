@@ -321,10 +321,82 @@ describe("the set lines", () => {
       .toEqual(["set 1 · 15kg × 0 reps · 20:00"]);
   });
 
-  it("puts the exercise's note last", () => {
+  it("still prints an old per-exercise note last, for a database not yet migrated", () => {
     expect(
       setLines(ex("Sentadillas libres", 1, 1, { sets_: [set(1)], note: "Smith" })),
     ).toEqual(["set 1 · 40kg × 10 reps · 20:00", "note: Smith"]);
+  });
+});
+
+describe("per-set notes", () => {
+  // Tino's example: flat bench taken so set 1 went incline, nothing on set 2,
+  // set 3 was hard.
+  const tino = () =>
+    ex("Press plano", 3, 3, {
+      sets_: [set(1), set(2), set(3, { reps: 8 })],
+      notes_: [
+        { setNumber: 1, note: "incline" },
+        { setNumber: 3, note: "it was hard" },
+      ],
+    });
+
+  it("puts each note on its own set's line, and leaves a set with none alone", () => {
+    expect(setLines(tino())).toEqual([
+      "set 1 · 40kg × 10 reps · 20:00 · note: incline",
+      "set 2 · 40kg × 10 reps · 20:00",
+      "set 3 · 40kg × 8 reps · 20:00 · note: it was hard",
+    ]);
+  });
+
+  it("adds nothing for an empty note", () => {
+    expect(
+      setLines(ex("Remo alto", 1, 1, { sets_: [set(1)], notes_: [{ setNumber: 1, note: "  " }] })),
+    ).toEqual(["set 1 · 40kg × 10 reps · 20:00"]);
+  });
+
+  it("keeps a note on a set he didn't get to", () => {
+    expect(
+      setLines(
+        ex("Remo alto", 2, 1, { sets_: [set(1)], notes_: [{ setNumber: 2, note: "shoulder" }] }),
+      ),
+    ).toEqual(["set 1 · 40kg × 10 reps · 20:00", "set 2 · not logged · note: shoulder"]);
+  });
+
+  it("keeps a note on a skipped set", () => {
+    expect(
+      setLines(
+        ex("Remo alto", 1, 0, {
+          sets_: [set(1, { skipped: true })],
+          notes_: [{ setNumber: 1, note: "machine taken" }],
+        }),
+      ),
+    ).toEqual(["set 1 · skipped · 20:00 · note: machine taken"]);
+  });
+
+  it("keeps a note typed on several lines to one line", () => {
+    expect(
+      setLines(ex("Remo alto", 1, 1, { sets_: [set(1)], notes_: [{ setNumber: 1, note: "it was\n hard" }] })),
+    ).toEqual(["set 1 · 40kg × 10 reps · 20:00 · note: it was hard"]);
+  });
+
+  it("carries the notes of an exercise he dropped on its skipped line", () => {
+    expect(
+      skipLines([
+        ex("Dominadas neutras", 3, 0, { notes_: [{ setNumber: 1, note: "bar taken" }] }),
+      ]),
+    ).toEqual(["skipped exercise: Dominadas neutras (3 sets) · set 1 note: bar taken"]);
+  });
+
+  it("shows the notes in the Gym-bro.md block, under the right sets", () => {
+    const block = blockFor("2026-11-12", [session({ exercises: [tino()] })]);
+    expect(block).toContain("    - set 1 · 40kg × 10 reps · 20:00 · note: incline");
+    expect(block).toContain("    - set 2 · 40kg × 10 reps · 20:00\n");
+    expect(block).toContain("    - set 3 · 40kg × 8 reps · 20:00 · note: it was hard");
+  });
+
+  it("writes nothing extra for a session with no notes at all", () => {
+    const plain = ex("Press plano", 1, 1, { sets_: [set(1)] });
+    expect(blockFor("2026-11-12", [session({ exercises: [plain] })])).not.toContain("note");
   });
 });
 

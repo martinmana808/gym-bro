@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyResult,
   enqueue,
+  noteSetNumber,
   parseQueue,
   serializeQueue,
   waiting,
@@ -76,21 +77,57 @@ describe("enqueue", () => {
     expect((q[1].op as Extract<OutboxOp, { kind: "log" }>).reps).toBe(12);
   });
 
-  it("replaces a pending note for the same exercise", () => {
+  it("replaces a pending note for the same set", () => {
     const q = build([
-      { kind: "note", sessionId: S, exerciseId: EX, note: "felt weak" },
-      { kind: "note", sessionId: S, exerciseId: EX, note: "machine taken" },
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 1, note: "flat" },
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 1, note: "incline" },
     ]);
     expect(q).toHaveLength(1);
-    expect((q[0].op as Extract<OutboxOp, { kind: "note" }>).note).toBe("machine taken");
+    expect((q[0].op as Extract<OutboxOp, { kind: "note" }>).note).toBe("incline");
+  });
+
+  it("keeps notes on different sets of one exercise apart", () => {
+    // Tino offline: set 1 "incline", set 2 nothing, set 3 "it was hard".
+    const q = build([
+      log(1, 10),
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 1, note: "incline" },
+      log(2, 10),
+      log(3, 8),
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 3, note: "it was hard" },
+    ]);
+    expect(kinds(q)).toEqual(["log", "note", "log", "log", "note"]);
+    const notes = q.flatMap((e) => (e.op.kind === "note" ? [[e.op.setNumber, e.op.note]] : []));
+    expect(notes).toEqual([
+      [1, "incline"],
+      [3, "it was hard"],
+    ]);
   });
 
   it("keeps notes for different exercises apart", () => {
     const q = build([
-      { kind: "note", sessionId: S, exerciseId: EX, note: "a" },
-      { kind: "note", sessionId: S, exerciseId: EX2, note: "b" },
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 1, note: "a" },
+      { kind: "note", sessionId: S, exerciseId: EX2, setNumber: 1, note: "b" },
     ]);
     expect(q).toHaveLength(2);
+  });
+
+  it("queues a cleared note too, so an emptied note reaches the server", () => {
+    const q = build([
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 2, note: "oops" },
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 2, note: "" },
+    ]);
+    expect(q).toHaveLength(1);
+    expect((q[0].op as Extract<OutboxOp, { kind: "note" }>).note).toBe("");
+  });
+
+  it("treats a note queued before per-set notes as set 1", () => {
+    const legacy: OutboxOp = { kind: "note", sessionId: S, exerciseId: EX, note: "Smith" };
+    expect(noteSetNumber(legacy as { setNumber?: number })).toBe(1);
+    const q = build([
+      legacy,
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 1, note: "incline" },
+    ]);
+    expect(q).toHaveLength(1);
   });
 
   it("drops pending skips when all skips are undone", () => {
@@ -165,6 +202,36 @@ describe("a finish that waited for signal", () => {
       { id: "a", queuedAt: 1, attempts: 0, op: { kind: "finish", sessionId: S, finishedAtMs: 1 } },
     ]);
     expect(parseQueue(old)).toHaveLength(1);
+  });
+
+  it("keeps per-set notes written offline across a reload", () => {
+    const q = build([
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 1, note: "incline" },
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 3, note: "it was hard" },
+    ]);
+    const back = parseQueue(serializeQueue(q));
+    expect(back).toEqual(q);
+  });
+
+  it("still reads a per-exercise note queued by an older build", () => {
+    const old = JSON.stringify([
+      { id: "a", queuedAt: 1, attempts: 0, op: { kind: "note", sessionId: S, exerciseId: EX, note: "Smith" } },
+    ]);
+    expect(parseQueue(old)).toHaveLength(1);
+  });
+
+  it("refuses a note on a set number that can't exist", () => {
+    for (const setNumber of [0, -1, 1.5, "2"]) {
+      const bad = JSON.stringify([
+        {
+          id: "a",
+          queuedAt: 1,
+          attempts: 0,
+          op: { kind: "note", sessionId: S, exerciseId: EX, setNumber, note: "x" },
+        },
+      ]);
+      expect(parseQueue(bad)).toEqual([]);
+    }
   });
 
   it("refuses a note that is not text", () => {
@@ -261,7 +328,7 @@ describe("waiting", () => {
 
   it("counts notes, undos and finishes separately from sets", () => {
     const q = build([
-      { kind: "note", sessionId: S, exerciseId: EX, note: "x" },
+      { kind: "note", sessionId: S, exerciseId: EX, setNumber: 1, note: "x" },
       { kind: "unskip", sessionId: S },
       { kind: "finish", sessionId: S, finishedAtMs: 1 },
     ]);

@@ -12,7 +12,7 @@ import {
   ownedSession,
   removeSkips,
   writeFinish,
-  writeNote,
+  writeSetNote,
   writeSessionNote,
   writeSet,
   writeSkips,
@@ -304,14 +304,17 @@ export async function unskipSets(input: { sessionId: string; exerciseId?: string
   await removeSkips(session.id, input.exerciseId);
 }
 
-export async function saveExerciseNote(input: {
+/** The one-line note on one set; blank clears it. Used from History. */
+export async function saveSetNote(input: {
   sessionId: string;
   exerciseId: string;
+  setNumber: number;
   note: string;
 }) {
   const userId = await requireUserId();
   const session = await ownedSession(input.sessionId, userId);
-  await writeNote(session.id, input.exerciseId, input.note);
+  await writeSetNote(session.id, input.exerciseId, input.setNumber, input.note);
+  revalidatePath(`/sessions/${session.id}`);
 }
 
 /**

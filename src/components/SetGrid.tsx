@@ -1,5 +1,6 @@
 "use client";
 
+import { NoteIcon } from "@/components/SetNoteField";
 import {
   blockLabel,
   formatSeconds,
@@ -18,6 +19,7 @@ export function SetGrid({
   blocks,
   entries,
   skippedKeys,
+  noteKeys,
   activeKey,
   onCellTap,
 }: {
@@ -25,6 +27,8 @@ export function SetGrid({
   entries: SetEntry[];
   /** Sets deliberately passed on — shown as a decision, not an empty gap. */
   skippedKeys?: ReadonlySet<string>;
+  /** Sets that carry a note (keyed exerciseId#setNumber) — they get a small mark. */
+  noteKeys?: { has: (key: string) => boolean };
   activeKey?: string | null;
   onCellTap: (exerciseId: string, setNumber: number) => void;
 }) {
@@ -50,12 +54,13 @@ export function SetGrid({
                     const entry = byKey.get(key);
                     const active = activeKey === key;
                     const skipped = !entry && (skippedKeys?.has(key) ?? false);
+                    const noted = noteKeys?.has(key) ?? false;
                     return (
                       <button
                         key={setNumber}
                         type="button"
                         onClick={() => onCellTap(e.id, setNumber)}
-                        className={`min-w-14 rounded-xl border px-2 py-2 text-center text-sm font-semibold metric transition ${
+                        className={`relative min-w-14 rounded-xl border px-2 py-2 text-center text-sm font-semibold metric transition ${
                           active
                             ? "border-transparent bg-ink text-canvas"
                             : entry
@@ -76,6 +81,12 @@ export function SetGrid({
                                   ? "OK"
                                   : `${entry.reps ?? "?"}`
                             : "·"}
+                        {noted && (
+                          <>
+                            <NoteIcon className="absolute right-0.5 top-0.5 !h-2.5 !w-2.5" />
+                            <span className="sr-only">, has a note</span>
+                          </>
+                        )}
                       </button>
                     );
                   })}

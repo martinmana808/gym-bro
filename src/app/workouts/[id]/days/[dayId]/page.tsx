@@ -222,7 +222,11 @@ export default async function DayDetailPage({
                         </td>
                         {columns.map((s) => {
                           const logs = (history.logsBySession[s.id] ?? []).filter((l) => l.exerciseId === e.id);
-                          const note = (history.notesBySession[s.id] ?? []).find((n) => n.exerciseId === e.id)?.note;
+                          // Every set's note for this exercise that day, in set order.
+                          const note = (history.notesBySession[s.id] ?? [])
+                            .filter((n) => n.exerciseId === e.id)
+                            .map((n) => `Set ${n.setNumber}: ${n.note}`)
+                            .join("\n");
                           return (
                             <td key={s.id} className="whitespace-nowrap px-3 py-2.5 metric">
                               {formatExerciseSessionCell(e, logs)}

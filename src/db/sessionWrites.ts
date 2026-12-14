@@ -2,8 +2,9 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb, schema } from "@/db";
-import type { OutboxOp } from "@/lib/outbox";
+import { noteSetNumber, type OutboxOp } from "@/lib/outbox";
 import { clampFinishedAt } from "@/lib/activeSession";
+import { cleanSetNote } from "@/lib/setNotes";
 
 /**
  * The database side of every write a running session makes.
@@ -121,32 +122,39 @@ export async function removeSkips(sessionId: string, exerciseId?: string) {
     );
 }
 
-export async function writeNote(sessionId: string, exerciseId: string, raw: string) {
+/**
+ * The one-line note on one set — "incline", "it was hard". Blank clears it, so
+ * a note is always optional and an empty one never leaves a row behind.
+ */
+export async function writeSetNote(
+  sessionId: string,
+  exerciseId: string,
+  setNumber: number,
+  raw: string,
+) {
   const db = await getDb();
-  const note = raw.trim().slice(0, 500);
+  const note = cleanSetNote(raw);
+  const where = and(
+    eq(schema.setNotes.sessionId, sessionId),
+    eq(schema.setNotes.exerciseId, exerciseId),
+    eq(schema.setNotes.setNumber, setNumber),
+  );
   if (!note) {
-    await db
-      .delete(schema.sessionNotes)
-      .where(
-        and(
-          eq(schema.sessionNotes.sessionId, sessionId),
-          eq(schema.sessionNotes.exerciseId, exerciseId),
-        ),
-      );
+    await db.delete(schema.setNotes).where(where);
     return;
   }
   await db
-    .insert(schema.sessionNotes)
-    .values({ sessionId, exerciseId, note })
+    .insert(schema.setNotes)
+    .values({ sessionId, exerciseId, setNumber, note })
     .onConflictDoUpdate({
-      target: [schema.sessionNotes.sessionId, schema.sessionNotes.exerciseId],
+      target: [schema.setNotes.sessionId, schema.setNotes.exerciseId, schema.setNotes.setNumber],
       set: { note },
     });
 }
 
 /**
  * The note about the whole session — "20min cardio", "two extra chest
- * exercises" — as opposed to the per-exercise notes above. Blank clears it.
+ * exercises" — as opposed to the per-set notes above. Blank clears it.
  */
 export async function writeSessionNote(sessionId: string, raw: string) {
   const db = await getDb();
@@ -193,7 +201,7 @@ export async function applyOp(op: OutboxOp, userId: string): Promise<void> {
     case "unskip":
       return removeSkips(session.id, op.exerciseId);
     case "note":
-      return writeNote(session.id, op.exerciseId, op.note);
+      return writeSetNote(session.id, op.exerciseId, noteSetNumber(op), op.note);
     case "finish":
       return writeFinish(session, op.finishedAtMs, op.note);
   }

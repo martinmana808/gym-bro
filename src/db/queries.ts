@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import type { Block, Exercise, Session, SessionNote, SetLog, Variation, Workout } from "@/db/schema";
+import type { Block, Exercise, Session, SetLog, SetNote, Variation, Workout } from "@/db/schema";
 import {
   buildSteps,
   formatExerciseSessionCell,
@@ -181,7 +181,7 @@ export async function listWorkouts(userId: string): Promise<WorkoutListItem[]> {
 export type WorkoutHistory = {
   sessions: Session[]; // most recent first, finished only
   logsBySession: Record<string, SetLog[]>;
-  notesBySession: Record<string, SessionNote[]>;
+  notesBySession: Record<string, SetNote[]>;
   variationNameBySession: Record<string, string>;
 };
 
@@ -212,11 +212,12 @@ export async function getWorkoutHistory(
   const logsBySession: Record<string, SetLog[]> = {};
   for (const s of finished) logsBySession[s.id] = logs.filter((l) => l.sessionId === s.id);
   const notes = finished.length
-    ? await db.query.sessionNotes.findMany({
-        where: inArray(schema.sessionNotes.sessionId, finished.map((s) => s.id)),
+    ? await db.query.setNotes.findMany({
+        where: inArray(schema.setNotes.sessionId, finished.map((s) => s.id)),
+        orderBy: asc(schema.setNotes.setNumber),
       })
     : [];
-  const notesBySession: Record<string, SessionNote[]> = {};
+  const notesBySession: Record<string, SetNote[]> = {};
   for (const s of finished) notesBySession[s.id] = notes.filter((n) => n.sessionId === s.id);
   const variationIds = [...new Set(finished.map((s) => s.variationId))];
   const vars = variationIds.length
@@ -249,7 +250,8 @@ export type SessionData = {
   /** "exerciseId#setNumber" for each set deliberately skipped this session. */
   skippedKeys: string[];
   previousLogs: SetLog[];
-  notes: SessionNote[];
+  /** This session's per-set notes only — never the previous session's. */
+  notes: SetNote[];
 };
 
 export async function getSessionData(
@@ -284,8 +286,8 @@ export async function getSessionData(
         where: and(eq(schema.setLogs.sessionId, prev.id), realLogsOnly),
       })
     : [];
-  const notes = await db.query.sessionNotes.findMany({
-    where: eq(schema.sessionNotes.sessionId, sessionId),
+  const notes = await db.query.setNotes.findMany({
+    where: eq(schema.setNotes.sessionId, sessionId),
   });
   return { session, structure, logs, skippedKeys, previousLogs, notes };
 }
