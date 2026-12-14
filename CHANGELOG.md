@@ -42,6 +42,18 @@
   export's last column is now `set_note`, and `Gym-bro.md` puts each note on
   its own set's line.
 
+- **Life data as he finishes, and never silently.** The Mac job now runs
+  every minute (`lifedata.mjs --live`, FIX ^qved01 merged) and writes a
+  session's block about a minute after Finish instead of at 04:05 the next
+  day. Every failed check leaves one dated line in the log with its reason,
+  and one when it works again. After each check the Mac tells the app how it
+  went, and the session page and History show it under each session: "Life
+  data: escrito 21:56", "esperando a la Mac", "no se pudo escribir (motivo)".
+  A session left open for days and finished later stays on its own day with
+  the time he actually trained (37min, not 2514min); History and the session
+  page count it the same way. Migration `0009_lifedata_status` adds
+  `lifedata_writes` and `lifedata_mac`; nothing else changes. Card ^3t9m0z.
+
 ## v1.0.0 — 2026-08-13
 
 First version used for real training, day in and day out.

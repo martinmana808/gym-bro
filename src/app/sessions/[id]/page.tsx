@@ -9,6 +9,9 @@ import { SessionNote } from "@/components/SessionNote";
 import { formatClock, sessionTotals } from "@/lib/workout";
 import { completionOf, type Completion, type CompletionExercise } from "@/lib/completion";
 import { BackLink } from "@/components/BackLink";
+import { LifeDataLine } from "@/components/LifeDataLine";
+import { lifeDataViews } from "@/db/lifeData";
+import { sessionDurationSeconds } from "@/lib/sessionDuration";
 
 export const dynamic = "force-dynamic";
 
@@ -52,9 +55,14 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     );
   }
 
-  // Finished: summary view. Time spent paused doesn't count as workout time.
-  const durationSeconds =
-    (session.finishedAt.getTime() - session.startedAt.getTime() - session.pausedMs) / 1000;
+  // Finished: summary view. Time spent paused doesn't count as workout time,
+  // and a session left open for days ends at its last set.
+  const durationSeconds = sessionDurationSeconds(
+    { ...session, finishedAt: session.finishedAt },
+    logs,
+  );
+  // Whether the Mac has written it into Life data yet (null: not switched on).
+  const lifeData = (await lifeDataViews(userId, [session])).get(session.id) ?? null;
   const allExercises = structure.blocks.flatMap((b) => b.exercises);
   const unitOf = new Map(allExercises.map((e) => [e.id, e.weightUnit]));
   const totals = sessionTotals(logs.map((l) => ({ ...l, weightUnit: unitOf.get(l.exerciseId) })));
@@ -94,6 +102,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
               day: "numeric",
             })}
           </p>
+          <LifeDataLine sessionId={session.id} initial={lifeData} poll className="mt-1" />
         </div>
       </header>
 

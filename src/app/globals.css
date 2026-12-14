@@ -264,3 +264,48 @@ input[type="number"]::-webkit-outer-spin-button {
 .wheel-scroll::-webkit-scrollbar {
   display: none;
 }
+
+/* ── Motion: small things that change after the page has loaded ───────
+   `.reveal` is a line that may arrive later (the Life data status): it opens
+   its own room, height and opacity together, so what is below slides down
+   instead of jumping. `.rise-in` is a new state of a line already there,
+   fading up into place. Both are instant with reduce motion on.        */
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.25s ease-out,
+    opacity 0.25s ease-out;
+}
+.reveal[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.reveal > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise-in {
+  animation: rise-in 0.25s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transition: none;
+  }
+  .rise-in {
+    animation: none;
+  }
+}

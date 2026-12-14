@@ -10,6 +10,7 @@ import {
   listDayVariations,
 } from "@/db/queries";
 import { startSession } from "@/app/actions";
+import { sessionDurationSeconds } from "@/lib/sessionDuration";
 import {
   blockLabel,
   formatClock,
@@ -173,7 +174,10 @@ export default async function DayDetailPage({
                   <th className="px-3 py-2.5 font-medium">Weight</th>
                   {columns.map((s) => {
                     const durationSeconds = s.finishedAt
-                      ? (s.finishedAt.getTime() - s.startedAt.getTime()) / 1000
+                      ? sessionDurationSeconds(
+                          { ...s, finishedAt: s.finishedAt },
+                          history.logsBySession[s.id] ?? [],
+                        )
                       : 0;
                     return (
                       <th key={s.id} className="px-3 py-2 font-medium align-top">
