@@ -18,6 +18,10 @@ what you planned, session by session.
   workout duration. Interrupted sessions can be resumed. Correct a done set
   from the all-sets grid and saving takes you back to the set you were on
   (or the first unfinished one; with everything done, the finish screen).
+  Each number is a row of big buttons, not a picker: the set's target in the
+  middle and already picked (`10 11 [12] 13 14`), one tap picks another, a
+  swipe or the arrows at the sides show more. Correcting a set opens on what
+  was logged. Weight works the same way, in 2.5 kg (or 1 brick) steps.
 - **Per-set notes** — tap "+ Note" on any set for one optional line about
   that set only: "incline" when the flat bench was taken, "it was hard" on the
   last one. Sets with a note carry a small note icon in the all-sets grid and

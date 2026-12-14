@@ -17,13 +17,23 @@ import {
   type SetEntry,
   type SetStep,
 } from "@/lib/workout";
-import { NumberSelect } from "@/components/NumberSelect";
+import { TapRow } from "@/components/TapRow";
 import { SetGrid } from "@/components/SetGrid";
 import { SetNoteField } from "@/components/SetNoteField";
 import { setNotesMap, withSetNote, type SetNoteEntry } from "@/lib/setNotes";
 import { useWakeLock } from "@/lib/useWakeLock";
 import { audioArmed, primeAudio, restAlert } from "@/lib/restAlert";
 import { seedForStep } from "@/lib/setSeed";
+import {
+  REPS_ROW,
+  SECONDS_ROW,
+  formatPick,
+  planMarks,
+  repsFallback,
+  rowCentre,
+  rowLabel,
+  weightRow,
+} from "@/lib/tapRow";
 import {
   afterCorrection,
   firstOpen,
@@ -661,85 +671,105 @@ export function SessionRunner({
           </div>
 
           {(() => {
-            const unit = step.exercise.weightUnit;
+            const ex = step.exercise;
+            const unit = ex.weightUnit;
+            const weightLabel = unit === "bricks" ? "Weight (bricks)" : "Weight (kg)";
+            // A row of numbers to tap, the set's target (or what was logged,
+            // when correcting it) in the middle and already picked. Keyed by
+            // the set, so each set opens on its own number.
+            const repsCentre = rowCentre(
+              reps,
+              repsFallback(
+                [...logs.values()]
+                  .filter(
+                    (l) =>
+                      l.exerciseId === ex.id && l.setNumber !== step.setNumber && l.reps != null,
+                  )
+                  .at(-1)?.reps,
+              ),
+            );
             return (
-              <div className="flex flex-col gap-3">
-                <label className="flex flex-col gap-1.5">
-                  <span className="field-label">
-                    {unit === "bricks" ? "Weight (bricks)" : "Weight (kg)"}
-                  </span>
-                  <NumberSelect
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <span className="field-label">{weightLabel}</span>
+                  <TapRow
+                    key={`w-${stepKey}`}
+                    label={weightLabel}
+                    row={weightRow(unit)}
                     value={weight}
+                    centre={weight}
+                    marks={planMarks(ex, "weight")}
+                    format={(v) => rowLabel(v, "weight")}
                     onChange={setWeight}
-                    title={unit === "bricks" ? "Weight (bricks)" : "Weight (kg)"}
-                    min={unit === "bricks" ? 1 : 0}
-                    max={unit === "bricks" ? 25 : 300}
-                    step={unit === "bricks" ? 1 : 2.5}
-                    blank
                   />
-                </label>
-                {step.exercise.measurement === "reps" ? (
-                  <label className="flex flex-col gap-1.5">
+                </div>
+                {ex.measurement === "reps" ? (
+                  <div className="flex flex-col gap-1.5">
                     <span className="field-label">
                       Reps
-                      {step.exercise.repScheme === "failure" && (
-                        <span className="text-ink/60"> · to failure</span>
-                      )}
+                      {ex.repScheme === "failure" && <span> · to failure</span>}
                     </span>
-                    <NumberSelect
+                    <TapRow
+                      key={`r-${stepKey}`}
+                      label="Reps"
+                      row={REPS_ROW}
                       value={reps}
+                      centre={repsCentre}
+                      marks={planMarks(ex, "reps")}
                       onChange={setReps}
-                      min={0}
-                      max={60}
-                      step={1}
-                      title="Reps"
-                      blank={step.exercise.repScheme === "failure"}
-                      blankLabel="to failure"
                     />
-                  </label>
+                  </div>
                 ) : (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="field-label">Time (seconds)</span>
-                    <NumberSelect value={seconds} onChange={setSeconds} min={5} max={300} step={5} title="Time (seconds)" />
-                  </label>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="field-label">Time</span>
+                    <TapRow
+                      key={`s-${stepKey}`}
+                      label="Time"
+                      row={SECONDS_ROW}
+                      value={seconds}
+                      centre={rowCentre(seconds, "30")}
+                      marks={planMarks(ex, "seconds")}
+                      format={(v) => rowLabel(v, "seconds")}
+                      onChange={setSeconds}
+                    />
+                  </div>
                 )}
               </div>
             );
           })()}
 
-          {step.exercise.measurement === "reps" && (
-            <div className="flex flex-wrap gap-2">
-              {step.exercise.repScheme === "range" &&
-                step.exercise.repsMin != null &&
-                step.exercise.repsMax != null &&
-                Array.from(
-                  { length: Math.max(0, step.exercise.repsMax - step.exercise.repsMin + 1) },
-                  (_, i) => step.exercise.repsMin! + i,
-                )
-                  .slice(0, 12)
-                  .map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => submitSet({ reps: r })}
-                      className="btn btn-quiet metric px-4 py-2 text-sm"
-                    >
-                      {r}
-                    </button>
-                  ))}
-            </div>
-          )}
-
           {error && <p className="text-sm text-alert">{error}</p>}
           <SyncLine sync={sync} onRetry={retry} />
 
-          <button
-            onClick={() => submitSet()}
-            disabled={discarding}
-            className="btn btn-primary w-full py-4 text-lg"
-          >
-            {alreadyLogged ? "Update set" : "Log set"}
-          </button>
+          {(() => {
+            // The picked numbers can be scrolled out of sight, so the button
+            // says what it will save. With no count picked yet (a set to
+            // failure never logged before) it waits for one: a guessed
+            // number would go into Life data as if he had done it.
+            const pick = formatPick({
+              weight,
+              reps,
+              seconds,
+              unit: step.exercise.weightUnit,
+              isTime: step.exercise.measurement === "time",
+            });
+            return (
+              <button
+                onClick={() => submitSet()}
+                disabled={discarding || pick === ""}
+                className="btn btn-primary w-full py-4 text-lg"
+              >
+                {pick === "" ? (
+                  step.exercise.measurement === "time" ? "Tap the time" : "Tap your reps"
+                ) : (
+                  <span>
+                    {alreadyLogged ? "Update set" : "Log set"} ·{" "}
+                    <span className="metric">{pick}</span>
+                  </span>
+                )}
+              </button>
+            );
+          })()}
 
           {/* Skipping is a decision, not a navigation accident — so it gets
               real buttons. An unlogged set counts as zero against the

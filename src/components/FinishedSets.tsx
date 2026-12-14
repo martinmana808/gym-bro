@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { logSet, saveSetNote } from "@/app/actions";
-import { NumberSelect } from "@/components/NumberSelect";
+import { TapRow } from "@/components/TapRow";
 import { SetGrid } from "@/components/SetGrid";
 import { NoteIcon } from "@/components/SetNoteField";
 import {
@@ -13,6 +13,15 @@ import {
   withSetNote,
   type SetNoteEntry,
 } from "@/lib/setNotes";
+import { seedForStep } from "@/lib/setSeed";
+import {
+  REPS_ROW,
+  SECONDS_ROW,
+  planMarks,
+  rowCentre,
+  rowLabel,
+  weightRow,
+} from "@/lib/tapRow";
 import {
   blockLabel,
   formatLoggedSet,
@@ -193,6 +202,13 @@ function SetEditor({
   const [reps, setReps] = useState(`${entry?.reps ?? ""}`);
   const [seconds, setSeconds] = useState(`${entry?.timeSeconds ?? ""}`);
   const unit = exercise.weightUnit;
+  // The rows open on what was logged; a set never logged opens on the plan's
+  // numbers, with nothing picked, so saving it is still a deliberate tap.
+  const [plan] = useState(() => seedForStep({ exercise }));
+  const weightLabel = unit === "bricks" ? "Weight (bricks)" : "Weight (kg)";
+  const weightCentre = rowCentre(weight, plan.weight);
+  const repsCentre = rowCentre(reps, rowCentre(plan.reps, "10"));
+  const secondsCentre = rowCentre(seconds, rowCentre(plan.seconds, "30"));
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/60" onClick={onClose}>
@@ -205,29 +221,43 @@ function SetEditor({
         </p>
         <h3 className="mt-1 text-xl font-extrabold tracking-[-0.03em]">{exercise.name}</h3>
         <div className="mt-4 flex flex-col gap-3">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm text-ink/60">
-              {unit === "bricks" ? "Weight (bricks)" : "Weight (kg)"}
-            </span>
-            <NumberSelect
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm text-ink/60">{weightLabel}</span>
+            <TapRow
+              label={weightLabel}
+              row={weightRow(unit)}
               value={weight}
+              centre={weightCentre}
+              marks={planMarks(exercise, "weight")}
+              format={(v) => rowLabel(v, "weight")}
               onChange={setWeight}
-              min={unit === "bricks" ? 1 : 0}
-              max={unit === "bricks" ? 25 : 300}
-              step={unit === "bricks" ? 1 : 2.5}
-              blank
             />
-          </label>
+          </div>
           {isTime ? (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-ink/60">Seconds</span>
-              <NumberSelect value={seconds} onChange={setSeconds} min={5} max={300} step={5} />
-            </label>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm text-ink/60">Time</span>
+              <TapRow
+                label="Time"
+                row={SECONDS_ROW}
+                value={seconds}
+                centre={secondsCentre}
+                marks={planMarks(exercise, "seconds")}
+                format={(v) => rowLabel(v, "seconds")}
+                onChange={setSeconds}
+              />
+            </div>
           ) : (
-            <label className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <span className="text-sm text-ink/60">Reps</span>
-              <NumberSelect value={reps} onChange={setReps} min={0} max={60} step={1} />
-            </label>
+              <TapRow
+                label="Reps"
+                row={REPS_ROW}
+                value={reps}
+                centre={repsCentre}
+                marks={planMarks(exercise, "reps")}
+                onChange={setReps}
+              />
+            </div>
           )}
           <label className="flex flex-col gap-1.5">
             <span className="text-sm text-ink/60">Note (optional)</span>

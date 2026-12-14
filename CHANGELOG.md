@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Reps with one tap.** Weight, reps and time are no longer a field that
+  opens a wheel: each is a row of big numbers with the set's target in the
+  middle and already picked (`10 11 [12] 13 14`). A tap picks a number; a
+  swipe, or the arrows at either side, shows the rest (4 at a time, so one
+  number from before stays on screen). Correcting a set opens on what was
+  logged. The plan's numbers carry a dot, so the target still shows after
+  picking another. Weight steps 2.5 kg (± 2.5 / ± 5 on screen) or 1 brick,
+  with "—" for no weight; time steps 5 s. A rep range opens on its top, as
+  the form already did, with every number of the range dotted; the range's
+  quick-log buttons are gone, the row does their job. A set to failure opens
+  on last time's reps; never done before, it picks nothing and Log set waits
+  for a tap instead of saving a guess. The button says what it will save
+  ("Log set · 60 kg × 13"). Same rows in the History set editor. The wheel
+  stays only in the workout builder. Card ^kvfn1x.
+
 - **Saving a correction brings you back to where you were.** Fixing a set
   that was already done (from the All sets grid or ← Previous set) used to
   jump to the next set in the list, usually done too. Now it goes back to the
