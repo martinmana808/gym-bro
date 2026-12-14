@@ -15,7 +15,9 @@ what you planned, session by session.
   A circular countdown runs after every set/round, with +30s and skip.
 - **Session runner** — start a workout, log weight × reps (or seconds) per set,
   see your target and what you lifted last session, finish to stamp the total
-  workout duration. Interrupted sessions can be resumed.
+  workout duration. Interrupted sessions can be resumed. Correct a done set
+  from the all-sets grid and saving takes you back to the set you were on
+  (or the first unfinished one; with everything done, the finish screen).
 - **Per-set notes** — tap "+ Note" on any set for one optional line about
   that set only: "incline" when the flat bench was taken, "it was hard" on the
   last one. Sets with a note carry a small note icon in the all-sets grid and

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Saving a correction brings you back to where you were.** Fixing a set
+  that was already done (from the All sets grid or ← Previous set) used to
+  jump to the next set in the list, usually done too. Now it goes back to the
+  set you were working on; if there wasn't one, to the first unfinished set;
+  with everything done, to the finish screen. A correction starts no rest and
+  never reopens a set. With every set done, tapping one in the grid now opens
+  it for editing instead of staying on the finish screen. After a new set, the
+  runner also steps over sets already done, wrapping round to any earlier one
+  still open. Card ^9ae9ie.
+
 - **Completion counts volume** (weight × reps) for every weighted set. An
   exercise with no target weight used to be scored on reps alone, so a
   heavier set with fewer reps read as less work; it is now measured against

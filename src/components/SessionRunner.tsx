@@ -24,6 +24,14 @@ import { setNotesMap, withSetNote, type SetNoteEntry } from "@/lib/setNotes";
 import { useWakeLock } from "@/lib/useWakeLock";
 import { audioArmed, primeAudio, restAlert } from "@/lib/restAlert";
 import { seedForStep } from "@/lib/setSeed";
+import {
+  afterCorrection,
+  firstOpen,
+  nextOpen,
+  openKeys,
+  resumePoint,
+  withSaved,
+} from "@/lib/runnerNav";
 import { clearRestOnServer, setSessionPaused, startRestOnServer } from "@/lib/usePush";
 import { useOutbox, type OutboxStatus } from "@/lib/useOutbox";
 import {
@@ -80,6 +88,11 @@ export function SessionRunner({
   const setSteps = useMemo(() => steps.filter((s): s is SetStep => s.kind === "set"), [steps]);
   // buildSteps indexes blockIndex into the non-empty blocks, so match that.
   const usedBlocks = useMemo(() => blocks.filter((b) => b.exercises.length > 0), [blocks]);
+  /** Every set as exerciseId#setNumber, in the order the runner walks them. */
+  const order = useMemo(
+    () => setSteps.map((s) => logKey(s.exercise.id, s.setNumber)),
+    [setSteps],
+  );
 
   const [logs, setLogs] = useState<Map<string, LogEntry>>(
     () => new Map(initialLogs.map((l) => [logKey(l.exerciseId, l.setNumber), l])),
@@ -98,13 +111,16 @@ export function SessionRunner({
 
   // Resume at the first set that is neither logged nor skipped.
   const [setIndex, setSetIndex] = useState(() => {
-    const settled = new Set([
-      ...initialLogs.map((l) => logKey(l.exerciseId, l.setNumber)),
-      ...initialSkippedKeys,
-    ]);
-    const i = setSteps.findIndex((s) => !settled.has(logKey(s.exercise.id, s.setNumber)));
+    const logged = new Set(initialLogs.map((l) => logKey(l.exerciseId, l.setNumber)));
+    const i = firstOpen(order, logged, new Set(initialSkippedKeys));
     return i === -1 ? Math.max(0, setSteps.length - 1) : i;
   });
+  // Set while he is away from the set he was working on — gone to look at or
+  // correct another one from the All sets grid or ← Previous set. `returnTo`
+  // is the open set he left, where saving a correction brings him back to;
+  // null when he wasn't on one. Without it, saving a correction went on to
+  // the next set in the list, which was usually done as well.
+  const [detour, setDetour] = useState<{ returnTo: string | null } | null>(null);
 
   // Sets bailed on for this session, keyed exerciseId#setNumber. They stay in
   // the plan — so they still count against completion — but the runner stops
@@ -150,12 +166,24 @@ export function SessionRunner({
 
   const step = setSteps[setIndex];
 
-  /** The next set still on the table, or -1 when everything after is skipped. */
-  const nextLiveIndex = (from: number, dropped: ReadonlySet<string> = skipped) => {
-    for (let i = from + 1; i < setSteps.length; i++) {
-      if (!dropped.has(logKey(setSteps[i].exercise.id, setSteps[i].setNumber))) return i;
-    }
-    return -1;
+  /** Open another set, remembering the open one he was on (the first time only). */
+  const goToSet = (i: number) => {
+    const current = step ? logKey(step.exercise.id, step.setNumber) : null;
+    setDetour((d) => d ?? { returnTo: resumePoint(current, logs, skipped) });
+    setSetIndex(i);
+  };
+
+  /**
+   * Leave a set that was already done: back to the set he was working on, or
+   * the first one still open, or — with nothing left — the finish screen.
+   */
+  const leaveCorrection = (
+    nextLogs: ReadonlyMap<string, LogEntry> = logs,
+    nextSkipped: ReadonlySet<string> = skipped,
+  ) => {
+    const i = afterCorrection(order, nextLogs, nextSkipped, detour?.returnTo ?? null);
+    setDetour(null);
+    if (i !== -1) setSetIndex(i);
   };
 
   // ---- form state, re-seeded during render whenever the current step changes
@@ -189,12 +217,10 @@ export function SessionRunner({
   const restRemaining = resting ? Math.ceil((resting.endsAt - now) / 1000) : 0;
   const isResting = resting !== null && restRemaining > 0;
   /** Sets still waiting on a decision — neither logged nor skipped. */
-  const pending = setSteps.filter(
-    (s) =>
-      !logs.has(logKey(s.exercise.id, s.setNumber)) &&
-      !skipped.has(logKey(s.exercise.id, s.setNumber)),
-  );
-  const done = pending.length === 0 && !isResting;
+  const pending = openKeys(order, logs, skipped);
+  // Everything settled shows the finish screen — unless he has opened a set
+  // to correct it, which must stay on screen until he saves it.
+  const done = pending.length === 0 && !isResting && !detour;
 
   /** Exercises dropped outright today: every set skipped, none logged. */
   const droppedExerciseIds = (() => {
@@ -265,17 +291,17 @@ export function SessionRunner({
     for (const s of sets) dropped.add(logKey(s.exerciseId, s.setNumber));
     setSkipped(dropped);
     send({ kind: "skip", sessionId, sets });
-    const i = nextLiveIndex(setIndex, dropped);
+    setDetour(null);
+    const i = nextOpen(order, logs, dropped, setIndex);
     if (i !== -1) setSetIndex(i);
   };
 
   /** Not doing this set — move on and leave it unlogged. */
   const skipSet = () => {
     if (!step) return;
-    // Already logged? There's nothing to skip; just move along.
+    // Already logged? There's nothing to skip; go back to where he was.
     if (logs.has(logKey(step.exercise.id, step.setNumber))) {
-      const i = nextLiveIndex(setIndex);
-      if (i !== -1) setSetIndex(i);
+      leaveCorrection();
       return;
     }
     applySkip([{ exerciseId: step.exercise.id, setNumber: step.setNumber }]);
@@ -320,18 +346,23 @@ export function SessionRunner({
     // Recorded on the phone first, uploaded behind us. The set is never held
     // up by the network: a gym with no signal used to stop the workout here.
     send({ kind: "log", sessionId, ...entry, hitTarget: entry.hitTarget ?? false });
-    setLogs((m) => new Map(m).set(logKey(entry.exerciseId, entry.setNumber), entry));
     const key = logKey(entry.exerciseId, entry.setNumber);
-    if (skipped.has(key)) {
-      const back = new Set(skipped);
-      back.delete(key);
-      setSkipped(back);
+    const saved = withSaved(logs, skipped, key, entry);
+    setLogs((m) => new Map(m).set(key, entry));
+    if (skipped.has(key)) setSkipped(saved.skipped);
+
+    // Correcting a set already done: no rest — that set's rest was had long
+    // ago — and back to the set he was on, not on to the next one in the list.
+    if (saved.correction) {
+      leaveCorrection(saved.logged, saved.skipped);
+      return;
     }
+    setDetour(null);
 
     // Rest if the step right after this one (in the full step list) is a rest.
     const flatIndex = steps.indexOf(step);
     const next = steps[flatIndex + 1];
-    const upcoming = nextLiveIndex(setIndex);
+    const upcoming = nextOpen(order, saved.logged, saved.skipped, setIndex);
     if (next?.kind === "rest") {
       setJustDid(`${step.exercise.name} · ${formatLoggedSet(entry, step.exercise.weightUnit)}`);
       startRest(next.seconds, upcoming === -1 ? null : setSteps[upcoming].exercise.name);
@@ -505,7 +536,7 @@ export function SessionRunner({
                 (s) => s.exercise.id === exerciseId && s.setNumber === setNumber,
               );
               if (i !== -1) {
-                setSetIndex(i);
+                goToSet(i);
                 stopRest();
               }
               setShowGrid(false);
@@ -730,7 +761,7 @@ export function SessionRunner({
 
           <div className="flex items-center justify-between gap-3 text-sm text-ink/60">
             <button
-              onClick={() => setSetIndex((i) => Math.max(0, i - 1))}
+              onClick={() => goToSet(Math.max(0, setIndex - 1))}
               disabled={setIndex === 0}
               className="rounded-full px-2 py-1 transition hover:text-ink disabled:opacity-30"
             >
