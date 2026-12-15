@@ -3,15 +3,20 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { VISIBLE, rowValues, shiftCentre, type RowSpec } from "@/lib/tapRow";
 
-/** Two digits fill the pill; "57.5", "45s" or "1m30" step down so they still fit. */
+/**
+ * Two digits fill the circle; "57.5", "45s" or "1m30" step down so they still
+ * fit. Each size is also capped by the circle's own width (cqw: the circle is
+ * a size container), so on a narrow phone — 320px, an iPhone with Display
+ * Zoom on — the number shrinks with the circle instead of spilling past it.
+ */
 const textSize = (text: string) =>
   text.length <= 2
-    ? "text-[26px]"
+    ? "text-[length:min(26px,70cqw)]"
     : text.length === 3
-      ? "text-[20px]"
+      ? "text-[length:min(20px,48cqw)]"
       : text.length === 4
-        ? "text-[17px]"
-        : "text-[15px]";
+        ? "text-[length:min(17px,43cqw)]"
+        : "text-[length:min(15px,33cqw)]";
 
 const reduceMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -132,18 +137,23 @@ export function TapRow({
               onClick={() => onChange(v)}
               className="shrink-0 basis-1/5 snap-center px-0.5"
             >
-              {/* Picking changes colour only — never size or border. */}
+              {/* A perfect circle: as wide as its fifth of the row (minus the
+                  gap), never wider than 56px, and exactly as tall as it is
+                  wide. A fixed height with a fluid width drew tall ovals on a
+                  phone. Picking changes colour only — never size or border. */}
               <span
-                className={`flex h-14 flex-col items-center justify-center rounded-full transition-colors duration-200 ease-out motion-reduce:transition-none ${
+                className={`@container relative mx-auto flex aspect-square w-full max-w-14 items-center justify-center rounded-full transition-colors duration-200 ease-out motion-reduce:transition-none ${
                   picked ? "bg-ink text-canvas" : "bg-ink/6 text-ink"
                 }`}
               >
                 <span className={`display-num font-extrabold leading-none ${textSize(text)}`}>
                   {text}
                 </span>
+                {/* The plan's dot sits under the number, out of the flow, so
+                    the number stays in the exact centre of the circle. */}
                 <span
                   aria-hidden
-                  className={`mt-1 size-1 rounded-full bg-current ${
+                  className={`absolute bottom-[14%] left-1/2 size-1 -translate-x-1/2 rounded-full bg-current ${
                     marks.includes(v) ? "opacity-60" : "opacity-0"
                   }`}
                 />

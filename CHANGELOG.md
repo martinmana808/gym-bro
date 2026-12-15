@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Round number buttons.** The weight, reps and time buttons in the session
+  are perfect circles now, not tall ovals: each is as wide as its fifth of the
+  row and exactly as tall, up to 56px, still five across with the arrows on
+  any phone. The number sits in the exact centre, with the plan's dot under
+  it. On a 320px phone (an iPhone with Display Zoom) the numbers shrink with
+  the circle instead of spilling out of it.
 - **"Set updated".** Saving a correction to a set already logged (from All
   sets, ← Previous set, or Edit sets in History) shows a short toast, "✓ Set
   updated", just above the bottom bar, and fades out after 2 seconds. You
