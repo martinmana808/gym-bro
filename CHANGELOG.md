@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **"Set updated".** Saving a correction to a set already logged (from All
+  sets, ← Previous set, or Edit sets in History) shows a short toast, "✓ Set
+  updated", just above the bottom bar, and fades out after 2 seconds. You
+  stay where you were: the runner is back on the set you were doing, History
+  stays on the same session in edit mode. Nothing on the page moves when it
+  comes or goes. Logging a new set shows no toast.
 - **Reps with one tap.** Weight, reps and time are no longer a field that
   opens a wheel: each is a row of big numbers with the set's target in the
   middle and already picked (`10 11 [12] 13 14`). A tap picks a number; a

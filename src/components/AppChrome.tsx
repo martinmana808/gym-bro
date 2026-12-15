@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { activeSessionView, type ActiveSessionInput } from "@/lib/activeSession";
 import { SessionWidget } from "@/components/SessionWidget";
 import { startFlusher } from "@/lib/outboxStore";
+import { Toaster } from "@/components/Toaster";
 
 type Active = ActiveSessionInput & { sessionId: string };
 
@@ -88,6 +89,8 @@ export function AppChrome() {
     // Above the session's own full-screen overlays, which are allowed to cover
     // the page but not the controls that close them.
     <div className="relative z-40 shrink-0">
+      {/* "Set updated" and the like float on the chrome's top edge. */}
+      <Toaster />
       {/* On the session page the runner renders its own copy, with the
           pause/stop controls and live state. */}
       {active && !onSession && (

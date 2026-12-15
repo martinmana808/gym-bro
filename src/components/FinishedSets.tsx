@@ -29,6 +29,7 @@ import {
   type RunnerExercise,
   type SetEntry,
 } from "@/lib/workout";
+import { showToast } from "@/lib/toast";
 
 const cellKey = (exerciseId: string, setNumber: number) => `${exerciseId}#${setNumber}`;
 
@@ -170,6 +171,7 @@ export function FinishedSets({
                 setNotes((m) => withSetNote(m, entry.exerciseId, entry.setNumber, note));
               }
               setEditing(null);
+              showToast("Set updated");
               router.refresh();
             } catch {
               setError("Could not save the set — try again.");

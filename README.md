@@ -17,7 +17,9 @@ what you planned, session by session.
   see your target and what you lifted last session, finish to stamp the total
   workout duration. Interrupted sessions can be resumed. Correct a done set
   from the all-sets grid and saving takes you back to the set you were on
-  (or the first unfinished one; with everything done, the finish screen).
+  (or the first unfinished one; with everything done, the finish screen),
+  with a short "Set updated" toast so you know it went in. Editing a set in
+  History shows the same toast and leaves you where you were.
   Each number is a row of big buttons, not a picker: the set's target in the
   middle and already picked (`10 11 [12] 13 14`), one tap picks another, a
   swipe or the arrows at the sides show more. Correcting a set opens on what

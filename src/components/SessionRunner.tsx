@@ -52,6 +52,7 @@ import {
 } from "@/lib/activeSession";
 import { SESSION_WIDGET_SLOT } from "@/components/AppChrome";
 import { PauseButton, SessionWidget, SetsButton } from "@/components/SessionWidget";
+import { showToast } from "@/lib/toast";
 
 export type LogEntry = SetEntry;
 
@@ -365,6 +366,7 @@ export function SessionRunner({
     // ago — and back to the set he was on, not on to the next one in the list.
     if (saved.correction) {
       leaveCorrection(saved.logged, saved.skipped);
+      showToast("Set updated");
       return;
     }
     setDetour(null);

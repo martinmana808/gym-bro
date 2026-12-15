@@ -301,11 +301,47 @@ input[type="number"]::-webkit-outer-spin-button {
   animation: rise-in 0.25s ease-out both;
 }
 
+/* The toast: "Set updated" after a save, floating just above the bottom
+   chrome. Solid ink with canvas text, the app's one strong surface; flat,
+   no shadow. It rises in and fades out, and never moves the page. */
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--bg);
+  /* A ring in the background colour, so it never merges into the black
+     button it may float over. A ring, not a shadow: the app stays flat. */
+  outline: 3px solid var(--bg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.toast[data-state="open"] {
+  animation: rise-in 0.25s ease-out both;
+}
+.toast[data-state="closed"] {
+  animation: toast-out 0.2s ease-in both;
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal {
     transition: none;
   }
   .rise-in {
     animation: none;
+  }
+  .toast[data-state] {
+    animation: none;
+  }
+  .toast[data-state="closed"] {
+    opacity: 0;
   }
 }
