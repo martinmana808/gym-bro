@@ -89,6 +89,61 @@ export function setWork(
   };
 }
 
+export type SetCompletion = {
+  setNumber: number;
+  /** The set as logged; undefined for a planned set that was never done. */
+  log: CompletionLog | undefined;
+  planned: number;
+  actual: number;
+  /** Rounded, uncapped. Null for a set that isn't scored: to failure, no target, or past the plan's sets. */
+  percent: number | null;
+};
+
+export type ExerciseCompletion = {
+  planned: number;
+  actual: number;
+  /** Rounded, uncapped. Null when none of its sets can be scored. */
+  percent: number | null;
+  /** Every planned set, and any logged past the plan, in order. */
+  sets: SetCompletion[];
+};
+
+/**
+ * One exercise broken down set by set, by the same rule as the session figure:
+ * its percentage is the work done against the work asked for across its sets,
+ * so the exercises add up to the session and the sets add up to the exercise.
+ * A planned set never done counts as 0%. A set logged past the plan's sets is
+ * listed but not scored, as the session figure doesn't count it either.
+ */
+export function exerciseCompletion(
+  exercise: CompletionExercise,
+  logs: readonly CompletionLog[],
+  previous?: readonly CompletionLog[],
+): ExerciseCompletion {
+  const bySet = new Map(logs.map((l) => [l.setNumber, l]));
+  const last = Math.max(exercise.sets, ...logs.map((l) => l.setNumber));
+  let planned = 0;
+  let actual = 0;
+  const sets: SetCompletion[] = [];
+  for (let n = 1; n <= last; n++) {
+    const log = bySet.get(n);
+    if (n > exercise.sets && !log) continue;
+    const work = n <= exercise.sets ? setWork(exercise, log, previous, n) : null;
+    if (work) {
+      planned += work.planned;
+      actual += work.actual;
+    }
+    sets.push({
+      setNumber: n,
+      log,
+      planned: work?.planned ?? 0,
+      actual: work?.actual ?? 0,
+      percent: work ? percentOf(work.planned, work.actual) : null,
+    });
+  }
+  return { planned, actual, percent: percentOf(planned, actual), sets };
+}
+
 /** Roll a session's exercises up into one completion figure. */
 export function completionOf(
   items: {
@@ -104,15 +159,13 @@ export function completionOf(
   let skippedSets = 0;
 
   for (const { exercise, logs, previous } of items) {
-    const bySet = new Map(logs.map((l) => [l.setNumber, l]));
-    for (let n = 1; n <= exercise.sets; n++) {
-      const log = bySet.get(n);
-      const work = setWork(exercise, log, previous, n);
-      if (!work) continue;
-      planned += work.planned;
-      actual += work.actual;
+    const done = exerciseCompletion(exercise, logs, previous);
+    planned += done.planned;
+    actual += done.actual;
+    for (const s of done.sets) {
+      if (s.percent == null) continue;
       scoredSets++;
-      if (!log) skippedSets++;
+      if (!s.log) skippedSets++;
     }
   }
 

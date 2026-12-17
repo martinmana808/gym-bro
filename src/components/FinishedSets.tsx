@@ -30,6 +30,7 @@ import {
   type SetEntry,
 } from "@/lib/workout";
 import { showToast } from "@/lib/toast";
+import { exerciseCompletion } from "@/lib/completion";
 
 const cellKey = (exerciseId: string, setNumber: number) => `${exerciseId}#${setNumber}`;
 
@@ -38,11 +39,14 @@ export function FinishedSets({
   blocks,
   initialEntries,
   initialNotes,
+  previousEntries,
 }: {
   sessionId: string;
   blocks: RunnerBlock[];
   initialEntries: SetEntry[];
   initialNotes: SetNoteEntry[];
+  /** Last session's sets: what a set with no target weight is measured against. */
+  previousEntries: SetEntry[];
 }) {
   const router = useRouter();
   const [entries, setEntries] = useState<Map<string, SetEntry>>(
@@ -82,50 +86,81 @@ export function FinishedSets({
       ) : (
         <>
           {/* One card per block, so a superset reads as a superset here too
-              rather than as a run of unrelated exercises. */}
+              rather than as a run of unrelated exercises. Every exercise and
+              every set carries its own percentage, by the same rule as the
+              session figure above, so the whole workout is broken down: a
+              planned set never done is listed at 0%. */}
           {blocks.map((block) => {
             const rows = block.exercises
-              .map((e) => ({
-                exercise: e,
-                sets: [...entries.values()]
-                  .filter((l) => l.exerciseId === e.id)
-                  .sort((a, b) => a.setNumber - b.setNumber),
-                notes: [...notes]
-                  .filter(([key]) => key.startsWith(`${e.id}#`))
-                  .map(([key, note]) => ({ setNumber: Number(key.split("#")[1]), note }))
-                  .sort((a, b) => a.setNumber - b.setNumber),
-              }))
-              .filter((r) => r.sets.length || r.notes.length);
+              .map((e) => {
+                const done = exerciseCompletion(
+                  e,
+                  [...entries.values()].filter((l) => l.exerciseId === e.id),
+                  previousEntries.filter((l) => l.exerciseId === e.id),
+                );
+                const listed = new Set(done.sets.map((s) => s.setNumber));
+                return {
+                  exercise: e,
+                  done,
+                  // A note on a set that isn't listed (never done, past the plan).
+                  strayNotes: [...notes]
+                    .filter(([key]) => key.startsWith(`${e.id}#`))
+                    .map(([key, note]) => ({ setNumber: Number(key.split("#")[1]), note }))
+                    .filter((n) => !listed.has(n.setNumber))
+                    .sort((a, b) => a.setNumber - b.setNumber),
+                };
+              })
+              // With nothing logged at all, a list of "not done" is noise.
+              .filter(
+                (r) =>
+                  entries.size > 0 ||
+                  r.strayNotes.length ||
+                  r.done.sets.some((s) => notes.has(cellKey(r.exercise.id, s.setNumber))),
+              );
             if (!rows.length) return null;
             const grouped = block.exercises.length > 1;
             return (
-              <div
-                key={block.id}
-                className="well px-4 py-3"
-              >
+              <div key={block.id} className="well px-4 py-3">
                 {grouped && (
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink/60">
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink/60">
                     {blockLabel(block.exercises.length)}
                   </p>
                 )}
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col divide-y divide-ink/12">
                   {rows.map((r) => (
-                    <div key={r.exercise.id}>
+                    <div key={r.exercise.id} className="py-2 first:pt-0 last:pb-0">
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="font-medium">{r.exercise.name}</span>
-                        <span className="whitespace-nowrap text-sm metric text-ink">
-                          {r.sets.map((l, i) => (
-                            <span key={l.setNumber}>
-                              {i > 0 && " · "}
-                              {formatLoggedSet(l, r.exercise.weightUnit)}
-                              {notes.has(cellKey(r.exercise.id, l.setNumber)) && (
-                                <NoteIcon className="ml-0.5 align-super !h-2 !w-2" />
-                              )}
-                            </span>
-                          ))}
-                        </span>
+                        <Percent value={r.done.percent} className="font-semibold" />
                       </div>
-                      {r.notes.map((n) => (
+                      <ul className="mt-1 flex flex-col gap-0.5">
+                        {r.done.sets.map((s) => {
+                          const key = cellKey(r.exercise.id, s.setNumber);
+                          const entry = entries.get(key);
+                          const note = notes.get(key);
+                          return (
+                            <li key={s.setNumber}>
+                              <div className="flex items-baseline gap-3 text-sm">
+                                <span className="metric w-11 shrink-0 text-ink/60">Set {s.setNumber}</span>
+                                <span
+                                  className={`metric min-w-0 flex-1 ${entry ? "text-ink" : "text-ink/35"}`}
+                                >
+                                  {entry ? formatLoggedSet(entry, r.exercise.weightUnit) : "not done"}
+                                  {note && <NoteIcon className="ml-0.5 align-super !h-2 !w-2" />}
+                                </span>
+                                <Percent value={s.percent} />
+                              </div>
+                              {note && (
+                                <p className="ml-14 mt-0.5 flex items-baseline gap-1.5 text-sm text-ink/60">
+                                  <NoteIcon className="self-center" />
+                                  <span className="min-w-0 break-words text-ink">{note}</span>
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {r.strayNotes.map((n) => (
                         <p
                           key={n.setNumber}
                           className="mt-0.5 flex items-baseline gap-1.5 text-sm text-ink/60"
@@ -180,6 +215,15 @@ export function FinishedSets({
         />
       )}
     </section>
+  );
+}
+
+/** A rounded percentage, or a dash for what has no target to measure against. */
+function Percent({ value, className = "" }: { value: number | null; className?: string }) {
+  return (
+    <span className={`metric shrink-0 whitespace-nowrap text-sm ${value == null ? "text-ink/35" : "text-ink"} ${className}`}>
+      {value == null ? "—" : `${value}%`}
+    </span>
   );
 }
 

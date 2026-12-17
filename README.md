@@ -34,6 +34,10 @@ what you planned, session by session.
   whole day: "20min cardio", "two extra chest exercises". It travels with the
   finish, so a session finished with no signal keeps it, and it can be changed
   afterwards from the session in History.
+- **Completion, broken down** — a finished session shows how much of the
+  plan you did: one percentage for the session, one for each exercise, and
+  one for each set (`Set 2 · 40×8 · 80%`), all from weight × reps against the
+  target (the plan's weight, or last session's). Over 100% means you beat it.
 - **History** — the spreadsheet view, live: rows are exercises, columns are
   past sessions, cells are the sets you logged (`80×8 · 80×8 · 80×6`).
 - **Life data status** — under a finished session, and under each session in

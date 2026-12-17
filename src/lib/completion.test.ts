@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completionOf, setWork, type CompletionExercise } from "./completion";
+import { completionOf, exerciseCompletion, setWork, type CompletionExercise } from "./completion";
 
 const ex = (over: Partial<CompletionExercise> = {}): CompletionExercise => ({
   sets: 3,
@@ -203,5 +203,59 @@ describe("volume when the plan sets no weight", () => {
     ]);
     expect(r.percent).toBe(67);
     expect(r.skippedSets).toBe(1);
+  });
+});
+
+describe("exerciseCompletion", () => {
+  it("gives each set and the exercise their own percentage", () => {
+    const done = exerciseCompletion(ex(), [log(1, 40, 12), log(2, 40, 10), log(3, 40, 8)]);
+    expect(done.sets.map((s) => s.percent)).toEqual([120, 100, 80]);
+    expect(done.percent).toBe(100);
+  });
+
+  it("weighs the exercise by work, not by averaging its sets", () => {
+    // 40×10 = 400 planned per set; 400 + 200 + 0 done of 1200.
+    const done = exerciseCompletion(ex(), [log(1, 40, 10), log(2, 20, 10)]);
+    expect(done.sets.map((s) => s.percent)).toEqual([100, 50, 0]);
+    expect(done.percent).toBe(50);
+  });
+
+  it("lists a set never done at 0%, with no log", () => {
+    const done = exerciseCompletion(ex(), [log(1, 40, 10)]);
+    expect(done.sets[2]).toMatchObject({ setNumber: 3, log: undefined, percent: 0 });
+  });
+
+  it("lists a set past the plan but doesn't score it, like the session figure", () => {
+    const done = exerciseCompletion(ex({ sets: 1 }), [log(1, 40, 10), log(2, 40, 10)]);
+    expect(done.sets.map((s) => s.percent)).toEqual([100, null]);
+    expect(done.percent).toBe(100);
+  });
+
+  it("measures against last session's weight when the plan sets none", () => {
+    const previous = [log(1, 50, 10), log(2, 50, 10)];
+    const done = exerciseCompletion(
+      ex({ sets: 2, targetWeight: null }),
+      [log(1, 60, 10), log(2, 50, 8)],
+      previous,
+    );
+    expect(done.sets.map((s) => s.percent)).toEqual([120, 80]);
+    expect(done.percent).toBe(100);
+  });
+
+  it("has no percentage for an exercise to failure", () => {
+    const done = exerciseCompletion(ex({ repScheme: "failure", repsMin: null }), [log(1, 40, 15)]);
+    expect(done.percent).toBeNull();
+    expect(done.sets.every((s) => s.percent == null)).toBe(true);
+  });
+
+  it("adds up to the session figure", () => {
+    const items = [
+      { exercise: ex(), logs: [log(1, 40, 12), log(2, 40, 10)] },
+      { exercise: ex({ targetWeight: 100, sets: 2 }), logs: [log(1, 90, 10), log(2, 100, 10)] },
+    ];
+    const parts = items.map((i) => exerciseCompletion(i.exercise, i.logs));
+    const planned = parts.reduce((s, p) => s + p.planned, 0);
+    const actual = parts.reduce((s, p) => s + p.actual, 0);
+    expect(completionOf(items).percent).toBe(Math.round((actual / planned) * 100));
   });
 });

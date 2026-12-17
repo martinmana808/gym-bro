@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Percentages per exercise and per set.** The end-of-session screen breaks
+  the whole workout down: the session's completion stays on top, and under
+  Sets every exercise shows its own percentage, with each set on its own line
+  (`Set 2 · 40×8 · 80%`). All three use the same rule as the session figure,
+  the weight × reps you did against the target (the plan's weight, or last
+  session's), so the sets add up to the exercise and the exercises to the
+  session. A planned set never done is listed as "not done · 0%"; an exercise
+  with no target (to failure) shows "—". Fixing a set with Edit sets updates
+  its numbers straight away. No labels, just the percentage.
+
 - **Round number buttons.** The weight, reps and time buttons in the session
   are perfect circles now, not tall ovals: each is as wide as its fifth of the
   row and exactly as tall, up to 56px, still five across with the arrows on
